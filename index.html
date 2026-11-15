@@ -38,10 +38,11 @@
   </header>
 
   <section class="signin" id="signin" hidden>
-    <p class="signin-t">வணக்கம்! ஒரு தடவை மட்டும் Google மூலம் உள்நுழையுங்கள்.<br><small>Sign in once with Google. The phone remembers it.</small></p>
-    <button class="signin-btn" id="signinBtn">Google மூலம் உள்நுழை · Sign in</button>
-    <p class="signin-wrong" id="signinWrong" hidden>இந்த கணக்குக்கு அனுமதி இல்லை. மகனிடம் கேளுங்கள்.<br><small>This Google account isn't on the shop's list.</small>
-      <button class="signin-other" id="signinOther">வேறு கணக்கு · Use another account</button></p>
+    <p class="signin-t" id="waitFirst">வணக்கம்! முதல் முறை மட்டும் இணையம் தேவை. கொஞ்சம் காத்திருங்கள்…<br><small>First time only: needs internet. Please wait…</small></p>
+    <div id="waitCode" hidden>
+      <p class="signin-t">இந்த போனை மகன் அனுமதிக்க வேண்டும். இந்த எண்ணை அவனிடம் சொல்லுங்கள்:<br><small>Ask the owner to allow this phone. Phone code:</small></p>
+      <p class="device-code" id="deviceCode">…</p>
+    </div>
   </section>
 
   <section id="best"></section>

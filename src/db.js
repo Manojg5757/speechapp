@@ -5,7 +5,7 @@ import {
 } from "firebase/firestore";
 import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut as fbSignOut,
-  connectAuthEmulator, signInWithCredential,
+  signInAnonymously, connectAuthEmulator, signInWithCredential,
 } from "firebase/auth";
 
 /*
@@ -49,20 +49,59 @@ if (hasFirebase) {
   if (emu) {
     connectFirestoreEmulator(db, emu, 8080);
     connectAuthEmulator(auth, `http://${emu}:9099`, { disableWarnings: true });
+    window.__testAuth = auth;
     window.__testSignIn = email => signInWithCredential(auth,
       GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true })));
   }
 }
 export { db, auth };
 
-// ---- Sign-in: Google, once per phone
-let user = null;
+// ---- Sign-in. Her phone signs itself in (anonymous, no screen); the owner allows that
+// phone once on the admin page. The owner signs in with Google on the admin page only.
+let user = null, deviceOk = false;
 export const currentUser = () => user;
 
 export function onUser(cb) {
   if (!hasFirebase) { cb(null); return () => {}; }
-  return onAuthStateChanged(auth, u => { user = u; if (u) flushLogs(); cb(u); });
+  return onAuthStateChanged(auth, u => { user = u; if (u && u.email) { deviceOk = true; flushLogs(); } cb(u); });
 }
+
+// Main app: make sure this phone is signed in, without asking anyone anything.
+// The first time needs internet; after that the phone remembers it.
+export function autoSignIn() {
+  if (!hasFirebase) return;
+  let busy = false;
+  const go = () => {
+    if (auth.currentUser || busy) return;
+    busy = true;
+    signInAnonymously(auth).catch(e => log("warn", "anon sign-in: " + e.code)).finally(() => { busy = false; });
+  };
+  auth.authStateReady().then(go);
+  addEventListener("online", go);
+}
+
+// Watch whether the owner has allowed this phone (devices/{uid}.allowed).
+// Registers the phone the first time, so it shows up on the admin page.
+export function watchDevice(u, onChange) {
+  const ref = doc(db, "devices", u.uid);
+  let asked = false;
+  return onSnapshot(ref, snap => {
+    if (!snap.exists() && !asked) {
+      asked = true;
+      setDoc(ref, { allowed: false, ua: navigator.userAgent.slice(0, 200), firstSeen: Date.now() }).catch(e => log("warn", "device: " + e.code));
+    }
+    const ok = snap.exists() && snap.data().allowed === true;
+    const was = deviceOk;
+    deviceOk = ok || !!u.email;
+    if (deviceOk && !was) flushLogs();
+    onChange(ok);
+  }, e => log("warn", "device watch: " + e.code));
+}
+// A 4-digit number, easy to read out over the phone ("ரெண்டு நாலு…")
+export const deviceCode = uid => {
+  let h = 7; for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
+  return String(h % 10000).padStart(4, "0");
+};
 
 export async function signIn() {
   const p = new GoogleAuthProvider();
@@ -100,7 +139,7 @@ export function log(level, msg, stack) {
   if (logged++ > 30) return; // a crash loop must not eat the free quota
   const e = { level, msg: String(msg).slice(0, 500), stack: stack ? String(stack).slice(0, 2000) : "", at: Date.now(), appVersion: APP_VERSION };
   try { console[level === "error" ? "error" : "warn"]("[kadai]", e.msg); } catch (x) {}
-  if (user && db) return writeLog(e);
+  if (user && db && deviceOk) return writeLog(e);
   try {
     const q = JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); q.push(e);
     localStorage.setItem(LOG_KEY, JSON.stringify(q.slice(-50)));

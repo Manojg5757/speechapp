@@ -1,6 +1,6 @@
 import "./admin.css";
-import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, writeBatch } from "firebase/firestore";
-import { db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } from "./db.js";
+import { arrayRemove, arrayUnion, collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, writeBatch } from "firebase/firestore";
+import { db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors, deviceCode } from "./db.js";
 import { sheetToProducts } from "./sheet.js";
 import { toDoc, docsToCSV, importPlan } from "./productDocs.js";
 import { PRODUCTS } from "./products.js";
@@ -31,6 +31,7 @@ if (!hasFirebase) {
       return;
     }
     $("gate").hidden = true; $("app").hidden = false;
+    watchDevices();
     await refresh();
   });
 }
@@ -105,4 +106,39 @@ $("loadLogs").onclick = async () => {
       return `<li><b class="${l.level === "error" ? "bad" : ""}">${esc(l.level)}</b> ${esc(new Date(l.at).toLocaleString("en-IN"))} · v${esc(l.appVersion || "?")} · ${esc(l.email || "")}<br>${esc(l.msg)}${l.stack ? `<pre>${esc(l.stack)}</pre>` : ""}</li>`;
     }).join("") || "<li>No logs.</li>";
   } catch (err) { $("logs").innerHTML = `<li class="bad">${esc(err.code || err.message)}</li>`; }
+};
+
+// ---- Phones: allow / remove. Allowing adds the phone to settings/shop.allowedUids (what
+// the rules check) and marks devices/{uid}.allowed (what the phone watches), in one write.
+let stopDevices = null;
+function watchDevices() {
+  if (stopDevices) return;
+  stopDevices = onSnapshot(collection(db, "devices"), snap => {
+    const ds = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.allowed - b.allowed) || (b.firstSeen || 0) - (a.firstSeen || 0));
+    $("devices").innerHTML = ds.map(d => `<li class="${d.allowed ? "" : "pending"}">
+      <b class="code">${esc(deviceCode(d.id))}</b>
+      <span>${d.allowed ? `<b>${esc(d.name || "Allowed")}</b>` : "Waiting"} · first seen ${d.firstSeen ? esc(new Date(d.firstSeen).toLocaleString("en-IN")) : "?"}<br><small class="muted">${esc(phoneOf(d.ua))}</small></span>
+      ${d.allowed
+        ? `<button class="btn ghost" data-remove="${esc(d.id)}">Remove</button>`
+        : `<input placeholder="Name, e.g. Amma phone" data-name="${esc(d.id)}"><button class="btn" data-allow="${esc(d.id)}">Allow</button>`}
+    </li>`).join("") || "<li class=\"muted\">No phones yet. Open the app on her phone first.</li>";
+  }, e => { $("devices").innerHTML = `<li class="bad">${esc(e.code)}</li>`; });
+}
+const phoneOf = ua => (String(ua || "").match(/\(([^)]+)\)/) || [, ua || ""])[1];
+
+$("devices").onclick = async e => {
+  const allow = e.target.closest("[data-allow]"), remove = e.target.closest("[data-remove]");
+  if (!allow && !remove) return;
+  const uid = (allow || remove).dataset.allow || (allow || remove).dataset.remove;
+  const b = writeBatch(db);
+  if (allow) {
+    const name = ($(`devices`).querySelector(`[data-name="${CSS.escape(uid)}"]`).value || "").trim() || "Phone " + deviceCode(uid);
+    b.update(doc(db, "settings", "shop"), { allowedUids: arrayUnion(uid) });
+    b.update(doc(db, "devices", uid), { allowed: true, name, allowedAt: Date.now() });
+  } else {
+    if (!confirm("Remove this phone? It will stop seeing the shop's data.")) return;
+    b.update(doc(db, "settings", "shop"), { allowedUids: arrayRemove(uid) });
+    b.update(doc(db, "devices", uid), { allowed: false });
+  }
+  try { await b.commit(); } catch (err) { alert("Failed: " + (err.code || err.message)); }
 };

@@ -1,5 +1,12 @@
 # Changelog
 
+## No sign-in for her (2026-11-15)
+
+- Her phone signs itself in (Firebase anonymous auth); no sign-in screen at all.
+- New phones show a 4-digit code; the owner allows the phone once in admin.html → Phones.
+  Rules: an allowed phone (settings/shop.allowedUids) counts like an allowed email.
+- Google sign-in remains only on the admin page, for the owner.
+
 ## Phase 0: Foundations (2026-11-15)
 
 - **Firebase**: products now come from Firestore, with an offline copy on the phone.

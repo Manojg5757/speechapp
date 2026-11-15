@@ -1,7 +1,7 @@
 import "./style.css";
 import { CATS, SHELVES } from "./products.js";
 import { ITEMS, search, topScore, setProducts } from "./search.js";
-import { hasFirebase, onUser, signIn, signOut, watchProducts, catchErrors, log } from "./db.js";
+import { hasFirebase, onUser, autoSignIn, watchDevice, deviceCode, watchProducts, catchErrors, log } from "./db.js";
 import { fromDoc } from "./productDocs.js";
 import { speak, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
@@ -194,26 +194,40 @@ if (!hasFirebase) {
   listNote.textContent = "Sample products (no .env). Add the Firebase config to use the shop's list.";
 } else {
   setProducts([]); render(false);
-  let stop = null;
-  onUser(u => {
-    $("signin").hidden = !!u;
-    document.body.classList.toggle("signed-out", !u);
-    if (stop) { stop(); stop = null; }
-    if (!u) { listNote.textContent = ""; return; }
+  // No sign-in screen for her: the phone signs itself in, and the owner allows the
+  // phone once on the admin page. Until then she sees this phone's code to tell him.
+  let stopProducts = null, stopDevice = null;
+  const waiting = code => {
+    document.body.classList.add("signed-out");
+    $("signin").hidden = false;
+    $("deviceCode").textContent = code || "…";
+    $("waitFirst").hidden = !!code;
+    $("waitCode").hidden = !code;
+    listNote.textContent = "";
+  };
+  const ready = () => {
+    document.body.classList.remove("signed-out");
+    $("signin").hidden = true;
+    if (stopProducts) return;
     listNote.textContent = "பொருட்கள் வருகின்றன… · Loading products…";
-    stop = watchProducts((docs, fromCache) => {
+    stopProducts = watchProducts((docs, fromCache) => {
       setProducts(docs.map(fromDoc).sort((a, b) => a.n.localeCompare(b.n)));
       render(false);
       listNote.textContent = docs.length
         ? `${docs.length} பொருட்கள் · ${docs.length} products${fromCache ? " · சேமித்தவை · saved copy" : ""}`
         : "பொருட்கள் இல்லை · No products yet — the owner adds them in admin.html";
-    }, e => {
-      // the account signed in is not on the allowed list in settings/shop
-      if (e.code === "permission-denied") { $("signin").hidden = false; $("signinWrong").hidden = false; document.body.classList.add("signed-out"); }
-    });
+    }, () => { stopProducts = null; });
+  };
+  const stopList = () => { if (stopProducts) stopProducts(); stopProducts = null; };
+  const stopAll = () => { stopList(); if (stopDevice) stopDevice(); stopDevice = null; };
+
+  onUser(u => {
+    stopAll();
+    if (!u) return waiting("");
+    if (u.email) return ready(); // the owner, signed in on admin.html on this phone
+    stopDevice = watchDevice(u, ok => { if (ok) ready(); else { stopList(); waiting(deviceCode(u.uid)); } });
   });
-  $("signinBtn").onclick = () => { $("signinWrong").hidden = true; signIn().catch(e => log("error", "sign-in: " + (e.code || e.message))); };
-  $("signinOther").onclick = () => { $("signinWrong").hidden = true; signOut(); };
+  autoSignIn();
 }
 
 // ---- Offline dot: green with internet, grey without. Never a popup.

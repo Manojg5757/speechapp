@@ -4,6 +4,12 @@ You have already: created the Firebase project, added the web app, turned on
 Google sign-in and created Firestore (asia-south1). The web config is in `.env`
 (not in git; `.env.example` lists the names).
 
+## 0. Turn on anonymous sign-in
+
+Firebase console → **Authentication → Sign-in method → Add new provider → Anonymous → Enable**.
+Her phone uses this to sign itself in, so she never sees a sign-in screen.
+(Google sign-in stays on: you use it on the admin page.)
+
 ## 1. Who may use the app: `settings/shop`
 
 Firebase console → **Firestore Database → Data → Start collection**
@@ -12,7 +18,8 @@ Firebase console → **Firestore Database → Data → Start collection**
 - Document ID: `shop`
 - Fields:
   - `adminEmail` (string): your Gmail
-  - `allowedEmails` (array of strings): your Gmail **and** your mother's Gmail
+  - `allowedEmails` (array of strings): your Gmail
+  - `allowedUids` (array): leave empty. The admin page adds phones here.
   - `shopName` (string): the shop's name
 
 Emails are kept here, not in the code, because the GitHub repo is public.
@@ -52,9 +59,15 @@ Check the preview, then **Import**. Use **Export CSV** any time for a backup.
 
 ## 6. Her phone
 
-Open the app in Chrome → **Sign in** once with her Gmail → Chrome menu → **Add to Home screen**.
-After that it opens like an app, and works without internet (the mic itself still
-needs internet; typing always works).
+1. With internet on, open the app in Chrome on her phone. There's no sign-in: it shows
+   a **4-digit phone code**.
+2. On your phone or computer, open `admin.html` → **Phones**. Find that code, type a name
+   (e.g. "Amma phone") and press **Allow**. Her screen switches to the products by itself.
+3. On her phone: Chrome menu → **Add to Home screen**.
+
+After that it opens like an app and works without internet (the mic itself still needs
+internet; typing always works). If her phone's Chrome data is ever cleared, or she gets a
+new phone, it shows a new code; allow it again (and **Remove** the old one).
 
 ## Developing
 
