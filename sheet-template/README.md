@@ -2,20 +2,16 @@
 
 `kadai-products.csv` holds the shop's products, one row per size or type.
 
-## Set up (once)
+## Using it
 
-1. Go to [sheets.google.com](https://sheets.google.com) and start a **Blank** spreadsheet.
-2. **File → Import → Upload** and pick `kadai-products.csv`.
-   Choose **Replace current sheet**, then **Import data**.
-3. Name the spreadsheet, e.g. *Kadai Products*.
-4. **File → Share → Publish to web**: pick the sheet, choose
-   **Comma-separated values (.csv)**, then **Publish** and copy the link.
-5. Paste the link into `src/sheet.js`:
-   `export const SHEET_CSV_URL = "https://docs.google.com/…output=csv";`
-   Then commit and push. Render redeploys, and from then on the app reads the sheet.
+Firestore holds the product list. The sheet is a convenient way to edit many products at once:
 
-Anyone with the published link can read the list (product names, shelves, prices). Editing
-still needs your Google account.
+1. Keep the list in Google Sheets (**File → Import → Upload** `kadai-products.csv` the first time).
+2. After editing: **File → Download → Comma-separated values (.csv)**.
+3. Open `admin.html`, **Choose CSV file**, check the preview, **Import**.
+
+**Export CSV** on the admin page gives the current list in this same format, ready to
+open in Sheets. Don't use "Publish to web": it would make prices public.
 
 ## Columns
 
@@ -33,5 +29,6 @@ still needs your Google account.
 | Picture | A drawing name (pipe, elbow, bulb…), `products/x.jpg`, or a full https image link |
 | Colour | e.g. `#C62828`, tints the tape drawing (optional) |
 
-To add a product, add a row. To change a price, change the number. The app picks it up
-the next time it is opened. Google takes up to about 5 minutes to update the published copy.
+To add a product, add a row. To change a price, change the number, then import again.
+Importing the same file twice changes nothing. Products not in the file are kept unless you
+tick "Also delete" on the admin page.

@@ -1,0 +1,103 @@
+import { canon } from "./search.js";
+import { parseCSV } from "./sheet.js";
+
+/*
+  Products in two shapes:
+
+  "short" shape, used by products.js, the CSV import and search.js:
+    { n, ta, a, c, img, s, b, p, u, v: [{ v, ta, a, s, b, p, u, img, color }] }
+
+  Firestore shape (PLAN.md §5), one doc per product in products/{id}:
+    { name, ta[], aliases[], cat, img, sellCount, updatedAt,
+      variants: [{ id, label, ta[], aliases[], shelf, box, price, unit, img?, color? }] }
+
+  Ids come from the English name and the size, so importing the same CSV again
+  updates the same docs (and later, the same stock entries) instead of making new ones.
+*/
+
+const list = x => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const uniq = a => [...new Set(a.filter(Boolean))];
+const hash = s => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+export const productId = name => slug(name) || "p-" + hash(String(name));
+// '½"' and '1/2"' are the same size, so the id is made from canon(): "0-5-inch"
+const variantKey = label => (label ? slug(canon(label)) || "v-" + hash(label) : "std");
+
+// Firestore rejects `undefined`; leave such fields out
+function clean(o) {
+  const r = {};
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== "") r[k] = v;
+  return r;
+}
+
+export function toDoc(p) {
+  const names = list(p.n), name = names[0];
+  const id = productId(name), used = new Set();
+  const vs = p.v && p.v.length ? p.v : [{}];
+  const variants = vs.map(v => {
+    let vid = `${id}--${variantKey(v.v)}`;
+    for (let k = 2; used.has(vid); k++) vid = `${id}--${variantKey(v.v)}-${k}`;
+    used.add(vid);
+    return clean({
+      id: vid, label: v.v || "", ta: list(v.ta), aliases: list(v.a),
+      shelf: v.s ?? p.s, box: v.b ?? p.b, price: v.p ?? p.p, unit: v.u ?? p.u,
+      img: v.img, color: v.color,
+    });
+  });
+  // keep the empty label and lists so every variant has the same fields
+  variants.forEach(v => { v.label ??= ""; v.ta ??= []; v.aliases ??= []; });
+  return {
+    id,
+    doc: clean({ name, ta: list(p.ta), aliases: uniq([...names.slice(1), ...list(p.a)]), cat: p.c || "hardware", img: p.img, variants }),
+  };
+}
+
+export function fromDoc(d) {
+  const vs = d.variants || [];
+  const base = { id: d.id, n: d.name, ta: d.ta || [], a: d.aliases || [], c: d.cat || "hardware", img: d.img || "", sellCount: d.sellCount || 0 };
+  if (vs.length <= 1 && !(vs[0] && vs[0].label)) {
+    const v = vs[0] || {};
+    return { ...base, s: v.shelf, b: v.box, p: v.price, u: v.unit, img: v.img || base.img, vid: v.id };
+  }
+  return {
+    ...base,
+    v: vs.map(v => ({ id: v.id, v: v.label, ta: v.ta || [], a: v.aliases || [], s: v.shelf, b: v.box, p: v.price, u: v.unit, img: v.img, color: v.color })),
+  };
+}
+
+// ---- CSV export, in the same columns the import reads (sheet-template/)
+const HEAD = ["Product", "Tamil name", "Other names", "Category", "Size / type", "Size Tamil", "Size other names", "Shelf", "Box", "Price", "Unit", "Picture", "Colour"];
+const cell = x => { const s = x == null ? "" : String(x); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const joinL = a => (a || []).join(", ");
+
+export function docsToCSV(docs) {
+  const rows = [HEAD];
+  for (const d of docs) {
+    (d.variants || [{}]).forEach((v, i) => rows.push([
+      d.name, i ? "" : joinL(d.ta), i ? "" : joinL(d.aliases), d.cat, v.label, joinL(v.ta), joinL(v.aliases),
+      v.shelf, v.box, v.price, v.unit, i ? (v.img && v.img !== d.img ? v.img : "") : v.img || d.img, v.color,
+    ]));
+  }
+  return "﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+// Count what an import will change, before writing anything
+export function importPlan(newDocs, oldDocs) {
+  const old = new Map(oldDocs.map(d => [d.id, d]));
+  // Firestore hands fields back in its own order, so compare with sorted keys
+  const sorted = v => Array.isArray(v) ? v.map(sorted)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
+  const same = (a, b) => JSON.stringify(sorted(strip(a))) === JSON.stringify(sorted(strip(b)));
+  const strip = d => { const { id, sellCount, updatedAt, ...r } = d || {}; return r; };
+  const add = [], change = [], keep = [];
+  for (const n of newDocs) {
+    const o = old.get(n.id);
+    if (!o) add.push(n); else if (!same(n.doc, o)) change.push(n); else keep.push(n);
+  }
+  const ids = new Set(newDocs.map(n => n.id));
+  const missing = oldDocs.filter(d => !ids.has(d.id));
+  return { add, change, keep, missing };
+}
+
+export { parseCSV };

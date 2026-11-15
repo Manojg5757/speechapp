@@ -127,17 +127,17 @@ const build = products => products.map((p, i) => {
     const full = uniq([v.v, ...list(v.ta), ...list(v.a)].map(canon));
     // a number alone also picks the size: "elbow 1" → 1", "solvent 50" → 50 ml
     const nums = uniq(full.map(f => (f.match(/^(\d+(?:\.\d+)?) [a-z]+$/) || [])[1]));
-    return { label: v.v || "", ta: list(v.ta)[0] || "", s: v.s ?? p.s, b: v.b ?? p.b, p: v.p ?? p.p, u: v.u ?? p.u,
+    return { id: v.id || p.vid || "", label: v.v || "", ta: list(v.ta)[0] || "", s: v.s ?? p.s, b: v.b ?? p.b, p: v.p ?? p.p, u: v.u ?? p.u,
       img: v.img || p.img || "", color: v.color || "", full, nums };
   });
   return {
-    i, c: p.c, name: names[0], ta: tas[0] || "", names, tas, vars, img: p.img || "",
+    i, id: p.id || "", sellCount: p.sellCount || 0, c: p.c, name: names[0], ta: tas[0] || "", names, tas, vars, img: p.img || "",
     multi: vars.length > 1,
     keys: uniq(all.map(s => stripSize(canon(s)))),
   };
 });
 
-// The product list in use: products.js at first, replaced by the Google Sheet when it loads
+// The product list in use: products.js for local dev, replaced by Firestore's list when it loads
 export let ITEMS = build(PRODUCTS);
 export function setProducts(products) { ITEMS = build(products); }
 

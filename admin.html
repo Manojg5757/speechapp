@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kadai Admin</title>
+<link rel="icon" href="./icons/icon-192.png" type="image/png">
+</head>
+<body>
+<main class="adm">
+  <header class="adm-head">
+    <h1>Kadai admin</h1>
+    <span id="who" class="muted"></span>
+    <button id="out" class="btn ghost" hidden>Sign out</button>
+  </header>
+
+  <section id="gate" class="card">
+    <p id="gateMsg">Sign in with the owner's Google account.</p>
+    <button id="in" class="btn">Sign in with Google</button>
+  </section>
+
+  <div id="app" hidden>
+    <section class="card">
+      <h2>Products <span id="count" class="muted"></span></h2>
+      <p class="muted">Import the product sheet as CSV (Google Sheets: File → Download → .csv). Same columns as
+        <code>sheet-template/kadai-products.csv</code>. Rows with the same Product make one product.</p>
+      <div class="row">
+        <label class="btn">Choose CSV file<input id="file" type="file" accept=".csv,text/csv" hidden></label>
+        <button id="export" class="btn ghost">Export CSV (backup)</button>
+        <button id="sample" class="btn ghost">Load sample products</button>
+      </div>
+      <div id="plan" hidden>
+        <p id="planText"></p>
+        <label class="check"><input type="checkbox" id="drop"> Also delete <b id="dropN">0</b> products that aren't in this file</label>
+        <div class="row"><button id="apply" class="btn">Import</button><button id="cancel" class="btn ghost">Cancel</button></div>
+      </div>
+      <p id="status" class="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Logs</h2>
+      <p class="muted">Errors from the phones, newest first. She never sees these.</p>
+      <button id="loadLogs" class="btn ghost">Show last 50</button>
+      <ol id="logs" class="logs"></ol>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/admin.js"></script>
+</body>
+</html>

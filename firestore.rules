@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// Who can use the app is set in settings/shop (create it once in the Firebase console):
+//   adminEmail:    the owner's Gmail (opens admin.html, changes settings, deletes products)
+//   allowedEmails: every Gmail that may use the app — include the owner's too
+// Emails are not written here because this repository is public.
+//
+// Nothing that records money or stock can be deleted. Mistakes are fixed with a
+// reversing entry (PLAN.md §3 rule 2).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function shop() {
+      return get(/databases/$(database)/documents/settings/shop).data;
+    }
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function allowed() {
+      return signedIn() && request.auth.token.email in shop().allowedEmails;
+    }
+    function admin() {
+      return allowed() && request.auth.token.email == shop().adminEmail;
+    }
+
+    match /settings/{id} {
+      allow read: if allowed();
+      allow write: if admin();
+    }
+
+    // Catalogue and running totals: everyday writes (sellCount, stock qty, balances)
+    match /products/{id} {
+      allow read, create, update: if allowed();
+      allow delete: if admin();
+    }
+    match /stock/{id} {
+      allow read, create, update: if allowed();
+    }
+    match /customers/{id} {
+      allow read, create, update: if allowed();
+    }
+    match /reorder/{id} {
+      allow read, create, update: if allowed();
+    }
+    match /aliases/{id} {
+      allow read, create, update: if allowed();
+    }
+
+    // Bills can be voided (status: "void") but never removed
+    match /bills/{id} {
+      allow read, create, update: if allowed();
+    }
+
+    // Write-once records
+    match /ledger/{id} {
+      allow read, create: if allowed();
+    }
+    match /stockMoves/{id} {
+      allow read, create: if allowed();
+    }
+    match /misses/{id} {
+      allow read, create: if allowed();
+      allow delete: if admin();
+    }
+    match /logs/{id} {
+      allow create: if allowed();
+      allow read, delete: if admin();
+    }
+  }
+}

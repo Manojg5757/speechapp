@@ -1,0 +1,17 @@
+{
+  "name": "கடை உதவி · Kadai",
+  "short_name": "கடை உதவி",
+  "description": "பொருள் எங்கே? Voice shelf finder for the shop",
+  "lang": "ta",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EEF1F2",
+  "theme_color": "#F2B233",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,14 +1,22 @@
 {
-  "name": "kadai-shelf-finder",
+  "name": "kadai-voice",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-kadai \"vitest run tests/rules.test.js\"",
+    "build": "vitest run && vite build",
+    "preview": "vite preview",
+    "icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {
-    "vite": "^8.3.5"
+    "firebase-tools": "^15.36.0",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "firebase": "^13.3.0"
   }
 }

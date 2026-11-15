@@ -1,11 +1,13 @@
 import "./style.css";
 import { CATS, SHELVES } from "./products.js";
 import { ITEMS, search, topScore, setProducts } from "./search.js";
-import { SHEET_CSV_URL, cachedProducts, fetchProducts } from "./sheet.js";
+import { hasFirebase, onUser, signIn, signOut, watchProducts, catchErrors, log } from "./db.js";
+import { fromDoc } from "./productDocs.js";
 import { speak, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
 import { CREDITS } from "./credits.js";
 
+catchErrors();
 const $ = id => document.getElementById(id);
 let cat = "all", speakOn = true, lastSpoken = "", timer;
 let shown = null, picked = null; // result on the big card, and the variant tapped on it
@@ -184,22 +186,44 @@ $("credits").innerHTML = CREDITS.map(c =>
   `<li><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a> — ${esc(c.artist)}, ` +
   (c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)) + `</li>`).join("");
 
-$("q").value = "elbow"; render(false);
-
-// ---- Product list from the Google Sheet (see src/sheet.js). Show the last saved copy at
-// once, then fetch the latest; if the phone is offline the saved copy keeps working.
-const sheetNote = $("sheetNote");
-const when = t => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-function useSheet(c, fresh) {
-  setProducts(c.products); render(false);
-  sheetNote.textContent = fresh ? `பட்டியல் புதுப்பிக்கப்பட்டது · List updated ${when(c.at)}` : `சேமித்த பட்டியல் · Saved list from ${when(c.at)}`;
+// ---- Products. With Firebase: the live list from Firestore (the phone's saved copy
+// when offline). Without .env (local dev): the sample list in products.js.
+const listNote = $("listNote");
+if (!hasFirebase) {
+  $("q").value = "elbow"; render(false);
+  listNote.textContent = "Sample products (no .env). Add the Firebase config to use the shop's list.";
+} else {
+  setProducts([]); render(false);
+  let stop = null;
+  onUser(u => {
+    $("signin").hidden = !!u;
+    document.body.classList.toggle("signed-out", !u);
+    if (stop) { stop(); stop = null; }
+    if (!u) { listNote.textContent = ""; return; }
+    listNote.textContent = "பொருட்கள் வருகின்றன… · Loading products…";
+    stop = watchProducts((docs, fromCache) => {
+      setProducts(docs.map(fromDoc).sort((a, b) => a.n.localeCompare(b.n)));
+      render(false);
+      listNote.textContent = docs.length
+        ? `${docs.length} பொருட்கள் · ${docs.length} products${fromCache ? " · சேமித்தவை · saved copy" : ""}`
+        : "பொருட்கள் இல்லை · No products yet — the owner adds them in admin.html";
+    }, e => {
+      // the account signed in is not on the allowed list in settings/shop
+      if (e.code === "permission-denied") { $("signin").hidden = false; $("signinWrong").hidden = false; document.body.classList.add("signed-out"); }
+    });
+  });
+  $("signinBtn").onclick = () => { $("signinWrong").hidden = true; signIn().catch(e => log("error", "sign-in: " + (e.code || e.message))); };
+  $("signinOther").onclick = () => { $("signinWrong").hidden = true; signOut(); };
 }
-if (SHEET_CSV_URL) {
-  const saved = cachedProducts();
-  if (saved) useSheet(saved, false);
-  fetchProducts()
-    .then(c => c && useSheet(c, true))
-    .catch(e => { sheetNote.textContent = (saved ? sheetNote.textContent + " · " : "") + "Sheet not loaded: " + e.message; });
+
+// ---- Offline dot: green with internet, grey without. Never a popup.
+const dot = $("netDot");
+const syncDot = () => { const on = navigator.onLine; dot.classList.toggle("off", !on); dot.title = on ? "இணையம் உள்ளது · Online" : "இணையம் இல்லை · Offline (entries are saved)"; };
+addEventListener("online", syncDot); addEventListener("offline", syncDot); syncDot();
+
+// ---- Works with no internet: the service worker keeps the app on the phone
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(e => log("warn", "sw: " + e.message)));
 }
 
 // ---- Once a day, greet like a son: "வணக்கம் அம்மா! உங்களுக்கு என்ன உதவி வேணும்?"

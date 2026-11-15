@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F2B233">
-<title>Kadai Shelf Finder</title>
+<title>கடை உதவி · Kadai</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Catamaran:wght@400;600;800&display=swap">
 </head>
@@ -13,7 +16,7 @@
 <div class="wrap">
   <header>
     <div class="brand">
-      <h1>பொருள் எங்கே? <small>Shelf Finder</small></h1>
+      <h1>பொருள் எங்கே? <small>Shelf Finder</small> <i class="net-dot" id="netDot" aria-hidden="true"></i></h1>
       <button class="speak-toggle" id="speakToggle" aria-pressed="true">சத்தம்: ON</button>
     </div>
     <div class="search">
@@ -34,10 +37,17 @@
     </div>
   </header>
 
+  <section class="signin" id="signin" hidden>
+    <p class="signin-t">வணக்கம்! ஒரு தடவை மட்டும் Google மூலம் உள்நுழையுங்கள்.<br><small>Sign in once with Google. The phone remembers it.</small></p>
+    <button class="signin-btn" id="signinBtn">Google மூலம் உள்நுழை · Sign in</button>
+    <p class="signin-wrong" id="signinWrong" hidden>இந்த கணக்குக்கு அனுமதி இல்லை. மகனிடம் கேளுங்கள்.<br><small>This Google account isn't on the shop's list.</small>
+      <button class="signin-other" id="signinOther">வேறு கணக்கு · Use another account</button></p>
+  </section>
+
   <section id="best"></section>
   <h2 id="moreTitle">மற்றவை · Other matches</h2>
   <ul class="list" id="list"></ul>
-  <p class="note" id="sheetNote">Sample products for now. Connect your Google Sheet in <code>src/sheet.js</code>.</p>
+  <p class="note" id="listNote"></p>
   <details class="credits"><summary>Photo credits</summary><ul id="credits"></ul></details>
 </div>
 

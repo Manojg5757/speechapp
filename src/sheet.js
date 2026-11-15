@@ -1,13 +1,8 @@
 /*
-  Load the product list from a Google Sheet.
-
-  In Google Sheets: File → Share → Publish to web → choose the products sheet
-  and "Comma-separated values (.csv)" → Publish, then paste the link below.
-  Leave it empty to use the list in products.js.
+  Read the product CSV (format: sheet-template/). The admin page uses this to
+  import a sheet into Firestore. The old "Publish to web" link is no longer used:
+  prices must not be public.
 */
-export const SHEET_CSV_URL = "";
-
-const CACHE = "sheetProducts";
 
 // One row per size/type. Rows with the same Product make one product.
 // Columns are found by their heading, so their order doesn't matter.
@@ -87,23 +82,4 @@ export function sheetToProducts(text) {
     p.v.forEach(v => { if (v.img === p.img) delete v.img; });
     return p;
   });
-}
-
-export function cachedProducts() {
-  try { const c = JSON.parse(localStorage.getItem(CACHE)); return c && c.products && c.products.length ? c : null; } catch (e) { return null; }
-}
-
-// Fetch the sheet; keep the last good copy so the app still works offline
-export async function fetchProducts() {
-  if (!SHEET_CSV_URL) return null;
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
-  try {
-    const res = await fetch(SHEET_CSV_URL, { cache: "no-store", signal: ctl.signal });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const products = sheetToProducts(await res.text());
-    if (!products.length) throw new Error("Sheet is empty");
-    const c = { products, at: Date.now() };
-    try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch (e) {}
-    return c;
-  } finally { clearTimeout(t); }
 }
