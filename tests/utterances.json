@@ -1,0 +1,568 @@
+{
+  "_readme": "What she says → what the app must understand. Add real phrases from the shop; every bug becomes a case. items: \"qty × product-id variant-label\" (? = size not said yet).",
+  "customers": [
+    {
+      "id": "c1",
+      "name": "Murugan",
+      "nameTa": "முருகன்",
+      "aliases": [
+        "murugan anna"
+      ],
+      "balance": 500
+    },
+    {
+      "id": "c2",
+      "name": "Selvi",
+      "nameTa": "செல்வி",
+      "aliases": [],
+      "balance": 0
+    },
+    {
+      "id": "c3",
+      "name": "Kannan",
+      "nameTa": "கண்ணன்",
+      "aliases": [
+        "contractor kannan"
+      ],
+      "balance": 1200
+    },
+    {
+      "id": "c4",
+      "name": "Ravi",
+      "aliases": [],
+      "balance": 0
+    },
+    {
+      "id": "c5",
+      "name": "Lakshmi",
+      "aliases": [],
+      "balance": 0
+    }
+  ],
+  "cases": [
+    {
+      "say": "ரெண்டு அரை இஞ்ச் எல்போ",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ½\""
+      ]
+    },
+    {
+      "say": "rendu arai inch elbow",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ½\""
+      ]
+    },
+    {
+      "say": "2 elbow half inch",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ½\""
+      ]
+    },
+    {
+      "say": "மூணு எல்போ முக்கால் இஞ்ச்",
+      "intent": "addToBill",
+      "items": [
+        "3 × pvc-elbow ¾\""
+      ]
+    },
+    {
+      "say": "எல்போ முக்கால் இஞ்ச் மூணு",
+      "intent": "addToBill",
+      "items": [
+        "3 × pvc-elbow ¾\""
+      ]
+    },
+    {
+      "say": "அஞ்சு ஒரு இன்ச் எல்போ",
+      "intent": "addToBill",
+      "items": [
+        "5 × pvc-elbow 1\""
+      ]
+    },
+    {
+      "say": "சரி அம்மா ரெண்டு அரை இஞ்ச் எல்போ",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ½\""
+      ]
+    },
+    {
+      "say": "ரெண்டு எல்போ அரை இஞ்ச், ஒரு டீ அரை இஞ்ச்",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ½\"",
+        "1 × pvc-tee ½\""
+      ]
+    },
+    {
+      "say": "3 tee half inch and 2 ball valve half inch",
+      "intent": "addToBill",
+      "items": [
+        "3 × pvc-tee ½\"",
+        "2 × ball-valve ½\""
+      ]
+    },
+    {
+      "say": "ரெண்டு எல்போ அரை இஞ்ச் அப்புறம் மூணு டெப்லான் டேப்",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ½\"",
+        "3 × teflon-tape "
+      ]
+    },
+    {
+      "say": "ரெண்டு அரை இஞ்ச் எல்போ ஒரு டெப்லான் டேப்",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ½\"",
+        "1 × teflon-tape "
+      ]
+    },
+    {
+      "say": "மூணு டெப்லான் டேப்",
+      "intent": "addToBill",
+      "items": [
+        "3 × teflon-tape "
+      ]
+    },
+    {
+      "say": "teflon tape 4",
+      "intent": "addToBill",
+      "items": [
+        "4 × teflon-tape "
+      ]
+    },
+    {
+      "say": "அஞ்சு 9 வாட் பல்பு",
+      "intent": "addToBill",
+      "items": [
+        "5 × led-bulb 9W"
+      ]
+    },
+    {
+      "say": "ரெண்டு பல்பு ஒன்பது வாட்",
+      "intent": "addToBill",
+      "items": [
+        "2 × led-bulb 9W"
+      ]
+    },
+    {
+      "say": "two 12 watt bulb",
+      "intent": "addToBill",
+      "items": [
+        "2 × led-bulb 12W"
+      ]
+    },
+    {
+      "say": "ஒரு எம்சிபி 16 ஆம்ப்",
+      "intent": "addToBill",
+      "items": [
+        "1 × mcb 16A"
+      ]
+    },
+    {
+      "say": "rendu mcb 32 amp",
+      "intent": "addToBill",
+      "items": [
+        "2 × mcb 32A"
+      ]
+    },
+    {
+      "say": "கருப்பு டேப் ரெண்டு",
+      "intent": "addToBill",
+      "items": [
+        "2 × insulation-tape Black"
+      ]
+    },
+    {
+      "say": "ரெண்டு சிவப்பு இன்சுலேஷன் டேப்",
+      "intent": "addToBill",
+      "items": [
+        "2 × insulation-tape Red"
+      ]
+    },
+    {
+      "say": "பைப் ஒரு இன்ச் நாலு",
+      "intent": "addToBill",
+      "items": [
+        "4 × pvc-pipe-10-ft 1\""
+      ]
+    },
+    {
+      "say": "ரெண்டு பைப் முக்கால் இஞ்ச்",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-pipe-10-ft ¾\""
+      ]
+    },
+    {
+      "say": "பத்து கிளாம்ப் அரை இஞ்ச்",
+      "intent": "addToBill",
+      "items": [
+        "10 × pipe-clamp ½\""
+      ]
+    },
+    {
+      "say": "இருபது கிளாம்ப் அரை இஞ்ச்",
+      "intent": "addToBill",
+      "items": [
+        "20 × pipe-clamp ½\""
+      ]
+    },
+    {
+      "say": "ஒரு டஜன் கிளாம்ப் அரை இஞ்ச்",
+      "intent": "addToBill",
+      "items": [
+        "12 × pipe-clamp ½\""
+      ]
+    },
+    {
+      "say": "ரெண்டு சால்வெண்ட் 50 ml",
+      "intent": "addToBill",
+      "items": [
+        "2 × solvent-cement 50 ml"
+      ]
+    },
+    {
+      "say": "மூணு சுவிட்ச் 6 ஆம்ப்",
+      "intent": "addToBill",
+      "items": [
+        "3 × 1-way-switch 6A"
+      ]
+    },
+    {
+      "say": "ரெண்டு சாக்கெட் பதினாறு ஆம்ப்",
+      "intent": "addToBill",
+      "items": [
+        "2 × 3-pin-socket 16A"
+      ]
+    },
+    {
+      "say": "ரெண்டு ஷவர்",
+      "intent": "addToBill",
+      "items": [
+        "2 × shower-head "
+      ]
+    },
+    {
+      "say": "நாலு ஸ்க்ரூ ஒன்றரை இஞ்ச்",
+      "intent": "addToBill",
+      "items": [
+        "4 × wood-screws-pack-of-50 1½\""
+      ]
+    },
+    {
+      "say": "ரெண்டு எல்போ",
+      "intent": "addToBill",
+      "items": [
+        "2 × pvc-elbow ?"
+      ]
+    },
+    {
+      "say": "எல்போ",
+      "intent": "find",
+      "items": [
+        "1 × pvc-elbow ?"
+      ]
+    },
+    {
+      "say": "எல்போ முக்கால் இஞ்ச்",
+      "intent": "find",
+      "items": [
+        "1 × pvc-elbow ¾\""
+      ]
+    },
+    {
+      "say": "elbow 1",
+      "intent": "find",
+      "items": [
+        "1 × pvc-elbow 1\""
+      ]
+    },
+    {
+      "say": "solvent 50 ml",
+      "intent": "find",
+      "items": [
+        "1 × solvent-cement 50 ml"
+      ]
+    },
+    {
+      "say": "nalli",
+      "intent": "find",
+      "items": [
+        "1 × bib-tap-brass "
+      ]
+    },
+    {
+      "say": "எல்போ",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "find",
+      "items": [
+        "1 × pvc-elbow ?"
+      ]
+    },
+    {
+      "say": "முருகன் 250 கடன்",
+      "intent": "credit",
+      "customer": "c1",
+      "amount": 250
+    },
+    {
+      "say": "முருகன் இருநூத்தி ஐம்பது கடன்",
+      "intent": "credit",
+      "customer": "c1",
+      "amount": 250
+    },
+    {
+      "say": "முருகன் இருநூத்தம்பது கடன்",
+      "intent": "credit",
+      "customer": "c1",
+      "amount": 250
+    },
+    {
+      "say": "murugan two fifty kadan",
+      "intent": "credit",
+      "customer": "c1",
+      "amount": 250
+    },
+    {
+      "say": "murugan 250 credit",
+      "intent": "credit",
+      "customer": "c1",
+      "amount": 250
+    },
+    {
+      "say": "முருகனுக்கு 500 கடன் எழுது",
+      "intent": "credit",
+      "customer": "c1",
+      "amount": 500
+    },
+    {
+      "say": "கண்ணன் ஆயிரத்து ஐநூறு கடன்",
+      "intent": "credit",
+      "customer": "c3",
+      "amount": 1500
+    },
+    {
+      "say": "ரமேஷ் 300 கடன்",
+      "intent": "credit",
+      "name": "ரமேஷ்",
+      "amount": 300
+    },
+    {
+      "say": "முருகன் 200 குடுத்தார்",
+      "intent": "payment",
+      "customer": "c1",
+      "amount": 200
+    },
+    {
+      "say": "முருகன் 200 கொடுத்தார்",
+      "intent": "payment",
+      "customer": "c1",
+      "amount": 200
+    },
+    {
+      "say": "செல்வி நூறு ரூபாய் குடுத்தாங்க",
+      "intent": "payment",
+      "customer": "c2",
+      "amount": 100
+    },
+    {
+      "say": "murugan 200 kuduthaar",
+      "intent": "payment",
+      "customer": "c1",
+      "amount": 200
+    },
+    {
+      "say": "கண்ணன் 1000 கட்டினார்",
+      "intent": "payment",
+      "customer": "c3",
+      "amount": 1000
+    },
+    {
+      "say": "முருகன் எவ்வளவு",
+      "intent": "balance",
+      "customer": "c1"
+    },
+    {
+      "say": "முருகன் பாக்கி எவ்வளவு",
+      "intent": "balance",
+      "customer": "c1"
+    },
+    {
+      "say": "selvi balance",
+      "intent": "balance",
+      "customer": "c2"
+    },
+    {
+      "say": "kannan evlo",
+      "intent": "balance",
+      "customer": "c3"
+    },
+    {
+      "say": "முருகன் 250",
+      "intent": "creditOrPayment",
+      "customer": "c1",
+      "amount": 250
+    },
+    {
+      "say": "தப்பு",
+      "intent": "undo"
+    },
+    {
+      "say": "தவறு",
+      "intent": "undo"
+    },
+    {
+      "say": "வேண்டாம்",
+      "intent": "undo"
+    },
+    {
+      "say": "cancel",
+      "intent": "undo"
+    },
+    {
+      "say": "அவ்வளவுதான்",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "closeBill"
+    },
+    {
+      "say": "அவ்வளவு தான்",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "closeBill"
+    },
+    {
+      "say": "போதும்",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "closeBill"
+    },
+    {
+      "say": "மொத்தம்",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "closeBill"
+    },
+    {
+      "say": "total",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "closeBill"
+    },
+    {
+      "say": "அவ்வளவுதான் பணம்",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "closeBill",
+      "payMode": "cash"
+    },
+    {
+      "say": "பணம்",
+      "ctx": {
+        "awaiting": "payMode"
+      },
+      "intent": "payMode",
+      "payMode": "cash"
+    },
+    {
+      "say": "காசு",
+      "ctx": {
+        "awaiting": "payMode"
+      },
+      "intent": "payMode",
+      "payMode": "cash"
+    },
+    {
+      "say": "gpay",
+      "ctx": {
+        "awaiting": "payMode"
+      },
+      "intent": "payMode",
+      "payMode": "upi"
+    },
+    {
+      "say": "யுபிஐ",
+      "ctx": {
+        "awaiting": "payMode"
+      },
+      "intent": "payMode",
+      "payMode": "upi"
+    },
+    {
+      "say": "கடன்",
+      "ctx": {
+        "awaiting": "payMode"
+      },
+      "intent": "payMode",
+      "payMode": "credit"
+    },
+    {
+      "say": "முருகன்",
+      "ctx": {
+        "awaiting": "name"
+      },
+      "intent": "name",
+      "customer": "c1"
+    },
+    {
+      "say": "murugan anna",
+      "ctx": {
+        "awaiting": "name"
+      },
+      "intent": "name",
+      "customer": "c1"
+    },
+    {
+      "say": "ரவி",
+      "ctx": {
+        "awaiting": "name"
+      },
+      "intent": "name",
+      "name": "ரவி"
+    },
+    {
+      "say": "இன்னைக்கு வெயில் அதிகம்",
+      "intent": "none"
+    },
+    {
+      "say": "அவ்வளவுதான்",
+      "intent": "none"
+    },
+    {
+      "say": "ரவி 200 கடன்",
+      "intent": "credit",
+      "customer": "c4",
+      "amount": 200
+    },
+    {
+      "say": "லட்சுமி 100 குடுத்தாங்க",
+      "intent": "payment",
+      "customer": "c5",
+      "amount": 100
+    },
+    {
+      "say": "ரவி எவ்வளவு",
+      "intent": "balance",
+      "customer": "c4"
+    },
+    {
+      "say": "kannan 500 kadan",
+      "intent": "credit",
+      "customer": "c3",
+      "amount": 500
+    }
+  ]
+}

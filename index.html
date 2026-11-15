@@ -54,6 +54,54 @@
   <details class="credits"><summary>Photo credits</summary><ul id="credits"></ul></details>
 </div>
 
+<!-- Counter: the bill being made, how it is paid, credit names, Undo -->
+<section class="tray" id="tray" hidden aria-label="Bill">
+  <div class="tray-head"><b>பில் · Bill</b><button class="tray-clear" id="trayClear">அழி · Clear</button></div>
+  <ul class="tray-items" id="trayItems"></ul>
+  <div class="tray-foot">
+    <div class="tray-total"><span>மொத்தம் · Total</span><b id="trayTotal">₹0</b></div>
+    <button class="tray-done" id="trayDone">முடி · Done</button>
+  </div>
+</section>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-box" role="dialog" aria-modal="true">
+    <div id="payPanel" hidden>
+      <p class="sheet-total"><span>மொத்தம் · Total</span><b id="payTotal">₹0</b></p>
+      <div class="pay-btns">
+        <button class="pay cash" data-pay="cash">பணம்<small>Cash</small></button>
+        <button class="pay upi" data-pay="upi">UPI<small>GPay / PhonePe</small></button>
+        <button class="pay credit" data-pay="credit">கடன்<small>Credit</small></button>
+      </div>
+    </div>
+    <div id="upiPanel" hidden>
+      <p class="sheet-total"><span>UPI</span><b id="upiTotal">₹0</b></p>
+      <div class="qr" id="qr"></div>
+      <p class="sheet-note" id="upiNote"></p>
+      <button class="big-ok" id="upiPaid">பணம் வந்தது · Paid</button>
+    </div>
+    <div id="namePanel" hidden>
+      <p class="sheet-q" id="nameQ">யார் பெயர்ல கடன்? · Whose credit?</p>
+      <div class="name-row">
+        <input id="nameInput" autocomplete="off" placeholder="பெயர் · Name">
+        <button class="name-mic" id="nameMic" aria-label="Say the name">🎤</button>
+      </div>
+      <div class="name-chips" id="nameChips"></div>
+      <button class="big-ok" id="nameOk" hidden>✓ <span id="nameOkText"></span></button>
+    </div>
+    <div id="choicePanel" hidden>
+      <p class="sheet-q" id="choiceQ"></p>
+      <div class="pay-btns two">
+        <button class="pay credit" id="choiceCredit">கடன்<small>Credit</small></button>
+        <button class="pay cash" id="choicePayment">வரவு<small>Payment</small></button>
+      </div>
+    </div>
+    <button class="sheet-back" id="sheetBack">← பின் · Back</button>
+  </div>
+</div>
+
+<div class="undo" id="undoBar" hidden><span id="undoText"></span><button id="undoBtn">தவறு · Undo</button></div>
+
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

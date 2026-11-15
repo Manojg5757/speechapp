@@ -1,23 +1,18 @@
 import { PRODUCTS } from "./products.js";
+import { NUMBER_WORDS, LATIN_FRACTIONS, combine } from "./nlu/numbers.js";
 
 // ---- Text → canonical form, so typed text, voice text and the data all look alike.
 // '½"' / "half inch" / "1/2 inch" / "அரை இஞ்ச்"  →  "0.5 inch"
 // "50ml" / "fifty ml" / "50 மில்லி"              →  "50 ml"
 
-const NUMW = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, fifteen: 15, sixteen: 16, eighteen: 18, twenty: 20, twentyfive: 25, thirty: 30,
-  forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
-  ஒன்று: 1, ஒண்ணு: 1, இரண்டு: 2, ரெண்டு: 2, மூன்று: 3, மூணு: 3, நான்கு: 4, நாலு: 4, ஐந்து: 5, அஞ்சு: 5,
-  ஆறு: 6, ஏழு: 7, எட்டு: 8, ஒன்பது: 9, பத்து: 10, பன்னிரண்டு: 12, பதினாறு: 16, இருபது: 20,
-  முப்பது: 30, ஐம்பது: 50, நூறு: 100,
-};
+const NUMW = NUMBER_WORDS;
 
 // multi-word or fraction words, longest first
 const PHRASES = [
   ["one and a half", "1.5"], ["one and half", "1.5"], ["ஒன்றரை", "1.5"], ["ஒன்னரை", "1.5"], ["இரண்டரை", "2.5"], ["ரெண்டரை", "2.5"],
   ["three fourths", "0.75"], ["three fourth", "0.75"], ["three quarters", "0.75"], ["three quarter", "0.75"],
   ["முக்கால்", "0.75"], ["முக்கா", "0.75"], ["half", "0.5"], ["அரை", "0.5"], ["quarter", "0.25"], ["கால்", "0.25"],
+  ...LATIN_FRACTIONS,
   ["square mm", "sqmm"], ["sq mm", "sqmm"], ["square millimeter", "sqmm"], ["sq", "sqmm"], ["சதுர மில்லிமீட்டர்", "sqmm"], ["சதுர", "sqmm"],
 ].map(([p, r]) => [p.split(" "), r]);
 
@@ -33,14 +28,15 @@ const UNIT = {
   gm: "g", gram: "g", grams: "g", கிராம்: "g",
   meter: "m", metre: "m", meters: "m", metres: "m", மீட்டர்: "m",
 };
-const UNITS = new Set(["inch", "ft", "mm", "sqmm", "ml", "l", "w", "a", "kg", "g", "m"]);
+export const UNITS = new Set(["inch", "ft", "mm", "sqmm", "ml", "l", "w", "a", "kg", "g", "m"]);
 const LONG_UNITS = new Set(["inch", "ft", "mm", "sqmm", "ml", "kg"]); // units that can't be ordinary words
 
 const FR = { "½": 0.5, "¼": 0.25, "¾": 0.75 };
 const fmt = n => String(+(+n).toFixed(3));
 export const isNum = t => /^\d+(\.\d+)?$/.test(t);
 
-export function canon(s) {
+// opts.keepQty: don't fold "2 அரை" into 2.5; in a bill it means 2 × ½ (nlu/parse.js)
+export function canon(s, opts = {}) {
   let t = String(s || "").toLowerCase().normalize("NFC");
   t = t.replace(/(\d+)?\s*([½¼¾])/g, (m, i, f) => ` ${fmt(+(i || 0) + FR[f])} `);
   t = t.replace(/(\d+)\s+(\d+)\s*\/\s*(\d+)/g, (m, i, a, b) => ` ${fmt(+i + a / b)} `);
@@ -55,8 +51,11 @@ export function canon(s) {
     const ph = PHRASES.find(([p]) => p.every((w, j) => tk[i + j] === w));
     if (ph) { out.push(ph[1]); i += ph[0].length - 1; continue; }
     if (tk[i] in NUMW) {
-      let n = 0;
-      for (; i < tk.length && tk[i] in NUMW; i++) n = NUMW[tk[i]] === 100 ? (n || 1) * 100 : n + NUMW[tk[i]];
+      let n = null;
+      for (; i < tk.length && tk[i] in NUMW; i++) {
+        const v = NUMW[tk[i]], c = combine(n, v);
+        if (c == null) { out.push(String(n)); n = v; } else n = c;
+      }
       i--; out.push(String(n)); continue;
     }
     out.push(UNIT[tk[i]] || tk[i]);
@@ -66,7 +65,7 @@ export function canon(s) {
     const a = out[i], b = out[i + 1], c = out[i + 2];
     if (isNum(a) && (b === "point" || b === "பாயிண்ட்") && /^\d+$/.test(c || "")) out.splice(i, 3, fmt(`${a}.${c}`));
     else if (/^\d+$/.test(a) && b === "and" && isNum(c || "") && +c < 1) out.splice(i, 3, fmt(+a + +c));
-    else if (/^\d+$/.test(a) && a !== "0" && ["0.5", "0.25", "0.75"].includes(b)) out.splice(i, 2, fmt(+a + +b));
+    else if (!opts.keepQty && /^\d+$/.test(a) && a !== "0" && ["0.5", "0.25", "0.75"].includes(b)) out.splice(i, 2, fmt(+a + +b));
   }
   return out.join(" ");
 }
@@ -92,7 +91,7 @@ function lev(a, b) {
   }
   return prev[n];
 }
-const sim = (a, b) => 1 - lev(a, b) / Math.max([...a].length, [...b].length);
+export const sim = (a, b) => 1 - lev(a, b) / Math.max([...a].length, [...b].length);
 
 function nameScore(q, keys) {
   if (!q) return 0;

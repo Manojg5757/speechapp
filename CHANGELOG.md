@@ -1,5 +1,26 @@
 # Changelog
 
+## Phase 1: Voice bill, plus the credit book (2026-11-15)
+
+- **Speech understanding** (`src/nlu/`, rules only, runs on the phone): Tamil, Tamil-in-English
+  and English numbers ("இருநூத்தி ஐம்பது" = 250), several items in one sentence, undo, close bill,
+  pay mode, credit, payment, balance. Every recogniser guess is tried; the best one wins.
+  80 golden phrases in `tests/utterances.json`.
+- **Bill tray**: say "ரெண்டு அரை இஞ்ச் எல்போ" → added, total spoken. − / + per line. If the size
+  isn't said, the card shows the sizes to tap. "+ Add to bill" button on every card.
+- **Close**: "அவ்வளவுதான்" → Cash / UPI / Credit. UPI shows a QR made on the phone (needs the UPI
+  ID in admin). Credit asks the name (voice, typing or recent names); a new name needs one tap.
+- **Credit book by voice**: "முருகன் 250 கடன்", "முருகன் 200 குடுத்தார்", "முருகன் எவ்வளவு?",
+  "முருகன் 250" → two buttons. Names match across Tamil and English letters.
+- **Undo** for 8 s after every action, or say "தப்பு". Nothing is deleted: a sale is voided and
+  stock and credit are reversed; the items come back to the tray.
+- Each sale is one batch: bill, stock down, stock moves, sell counts, credit and balance.
+  Works offline (saved on the phone, sent later). The open bill survives a reload.
+- Beep and buzz when the mic starts listening; buzz when something is added.
+- Phrases not understood are saved (`misses`); admin lists them by frequency.
+- Admin: shop settings (UPI ID, name, allowed emails), customers with balances.
+
+
 ## Email + password sign-in (2026-11-15)
 
 - Sign-in is email + password on both the app and admin.html (accounts made in the

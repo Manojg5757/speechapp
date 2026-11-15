@@ -6,6 +6,7 @@ import { fromDoc } from "./productDocs.js";
 import { speak, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
 import { CREDITS } from "./credits.js";
+import { initCounter, startCounter, handleVoice, addFromCard, pickVariant, beep } from "./counter.js";
 
 catchErrors();
 const $ = id => document.getElementById(id);
@@ -51,6 +52,7 @@ function bestCard(r) {
   <div class="strip" aria-hidden="true">${strip}</div>
   <div class="label-foot"><span class="note">${v ? `Box ${v.b} on shelf ${v.s}` : `${vs.length} options`}</span>
    <button class="say" id="sayBtn">${ICON_SAY}சொல்லு · Speak</button></div>
+  <button class="add-bill" id="addBill">+ பில்லில் சேர் <small>· Add to bill</small></button>
  </article>`;
 }
 
@@ -101,15 +103,17 @@ function render(speakIt) {
 $("best").addEventListener("click", e => {
   if (!shown) return;
   if (e.target.closest("#sayBtn")) { say(shown, true); return; }
+  if (e.target.closest("#addBill")) { addFromCard(shown.it, picked ?? shown.vi); return; }
   const b = e.target.closest(".vchip"); if (!b) return;
   picked = +b.dataset.vi;
   $("best").innerHTML = bestCard(shown);
+  if (pickVariant(shown.it, picked)) return; // the app had asked "which size?": added to the bill
   say(shown, true);
 });
 
 $("q").addEventListener("input", () => { render(false); clearTimeout(timer); timer = setTimeout(() => render(true), 900); });
 $("q").addEventListener("keydown", e => {
-  if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); lastSpoken = ""; render(true); $("q").blur(); }
+  if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); lastSpoken = ""; heard([$("q").value], "typed"); $("q").blur(); }
 });
 $("clear").onclick = () => { $("q").value = ""; lastSpoken = ""; render(false); $("q").focus(); };
 $("chips").addEventListener("click", e => {
@@ -130,6 +134,21 @@ const tg = $("speakToggle");
 function syncToggle() { tg.setAttribute("aria-pressed", speakOn); tg.textContent = "சத்தம்: " + (speakOn ? "ON" : "OFF"); }
 tg.onclick = () => { speakOn = !speakOn; try { localStorage.setItem("speakOn", speakOn ? "1" : "0"); } catch (e) {} syncToggle(); };
 syncToggle();
+
+// What she said (or typed + Enter): the counter acts on bills, credit and Undo;
+// anything else is a product to find, as before.
+function heard(alts, src) {
+  const r = handleVoice(alts, src);
+  if (!r) { if (!document.body.classList.contains("choosing")) { $("q").value = ""; render(false); } return; }
+  $("q").value = r.miss ? r.text : bestOf([r.text, ...alts]);
+  lastSpoken = "";
+  render(!r.miss);
+}
+// show a product's card (the counter asks "which size?")
+function showProduct(q) {
+  $("q").value = q; lastSpoken = "x"; render(false);
+  requestAnimationFrame(() => { const v = document.querySelector("#best .vars") || $("best"); v.scrollIntoView({ block: "center", behavior: "smooth" }); });
+}
 
 // ---- Voice: in-app mic (Chrome / Android). Falls back to the keyboard mic if blocked.
 let lang = "ta-IN", rec = null, listening = false;
@@ -157,12 +176,13 @@ micBtn.onclick = () => {
   try {
     rec = new SR(); rec.lang = lang; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
     rec.onstart = () => {
+      beep();
       listening = true; micBtn.classList.add("listening"); micText.textContent = "கேட்கிறேன்… · Listening";
       hint.textContent = lang === "ta-IN" ? "பொருள் பெயரும் அளவும் சொல்லுங்கள் — எ.கா. “எல்போ முக்கால் இஞ்ச்”." : "Say the product and size — e.g. “solvent 50 ml”.";
     };
     rec.onresult = e => {
       const alts = []; for (let i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
-      $("q").value = bestOf(alts); lastSpoken = ""; render(true);
+      heard(alts, lang);
     };
     rec.onerror = e => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") fallback();
@@ -182,6 +202,8 @@ micBtn.onclick = () => {
   } catch (e) { fallback(); }
 };
 
+initCounter({ showProduct, listen: () => micBtn.click() });
+
 $("credits").innerHTML = CREDITS.map(c =>
   `<li><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a> — ${esc(c.artist)}, ` +
   (c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)) + `</li>`).join("");
@@ -191,6 +213,7 @@ $("credits").innerHTML = CREDITS.map(c =>
 const listNote = $("listNote");
 if (!hasFirebase) {
   $("q").value = "elbow"; render(false);
+  startCounter();
   listNote.textContent = "Sample products (no .env). Add the Firebase config to use the shop's list.";
 } else {
   setProducts([]); render(false);
@@ -205,7 +228,9 @@ if (!hasFirebase) {
     $("signinMsg").textContent = msg || "";
     listNote.textContent = "";
   };
+  let counterOn = false;
   const showProducts = () => {
+    if (!counterOn) { counterOn = true; startCounter(); }
     document.body.classList.remove("signed-out");
     $("signin").hidden = true;
     if (stopProducts) return;

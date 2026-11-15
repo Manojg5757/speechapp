@@ -1,5 +1,5 @@
 import "./admin.css";
-import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { auth, db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } from "./db.js";
 import { sheetToProducts } from "./sheet.js";
 import { toDoc, docsToCSV, importPlan } from "./productDocs.js";
@@ -62,6 +62,8 @@ if (!hasFirebase) {
       return;
     }
     $("gate").hidden = true; $("app").hidden = false;
+    fillSettings(shop);
+    watchCustomerList();
     await refresh();
   });
 }
@@ -136,4 +138,57 @@ $("loadLogs").onclick = async () => {
       return `<li><b class="${l.level === "error" ? "bad" : ""}">${esc(l.level)}</b> ${esc(new Date(l.at).toLocaleString("en-IN"))} · v${esc(l.appVersion || "?")} · ${esc(l.email || "")}<br>${esc(l.msg)}${l.stack ? `<pre>${esc(l.stack)}</pre>` : ""}</li>`;
     }).join("") || "<li>No logs.</li>";
   } catch (err) { $("logs").innerHTML = `<li class="bad">${esc(err.code || err.message)}</li>`; }
+};
+
+// ---- Shop settings: name, UPI, who may use the app
+function fillSettings(shop) {
+  $("setShop").value = shop.shopName || "";
+  $("setUpi").value = shop.upiId || "";
+  $("setUpiName").value = shop.upiName || "";
+  $("setEmails").value = (shop.allowedEmails || []).join(", ");
+}
+$("settings").onsubmit = async e => {
+  e.preventDefault();
+  const emails = $("setEmails").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+  const me = (auth.currentUser.email || "").toLowerCase();
+  if (!emails.includes(me)) emails.unshift(me); // never lock yourself out
+  try {
+    await updateDoc(doc(db, "settings", "shop"), {
+      shopName: $("setShop").value.trim(), upiId: $("setUpi").value.trim(), upiName: $("setUpiName").value.trim(), allowedEmails: emails,
+    });
+    $("setEmails").value = emails.join(", ");
+    $("setMsg").textContent = "Saved.";
+  } catch (err) { $("setMsg").textContent = "Failed: " + (err.code || err.message); }
+};
+
+// ---- Customers and balances
+let stopCust = null;
+function watchCustomerList() {
+  if (stopCust) return;
+  stopCust = onSnapshot(collection(db, "customers"), snap => {
+    const cs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.balance || 0) - (a.balance || 0));
+    const due = cs.reduce((t, c) => t + Math.max(0, c.balance || 0), 0);
+    $("custCount").textContent = `· ${cs.length} · total due ₹${due.toLocaleString("en-IN")}`;
+    $("customers").innerHTML = cs.map(c => `<li><b>${esc(c.nameTa || c.name)}</b>${c.nameTa && c.nameTa !== c.name ? " · " + esc(c.name) : ""}
+      — <b class="${(c.balance || 0) > 0 ? "bad" : ""}">₹${Math.round(c.balance || 0).toLocaleString("en-IN")}</b>
+      <span class="muted">${c.lastAt ? " · last " + esc(new Date(c.lastAt).toLocaleDateString("en-IN")) : ""}</span></li>`).join("") || "<li>No customers yet.</li>";
+  }, err => { $("customers").innerHTML = `<li class="bad">${esc(err.code)}</li>`; });
+}
+
+// ---- Misses, grouped
+$("loadMisses").onclick = async () => {
+  try {
+    const snap = await getDocs(query(collection(db, "misses"), orderBy("at", "desc"), limit(300)));
+    const by = new Map();
+    for (const d of snap.docs) {
+      const m = d.data(), k = (m.text || "").trim().toLowerCase();
+      if (!k) continue;
+      const e = by.get(k) || { text: m.text, n: 0, last: 0, alts: new Set() };
+      e.n++; e.last = Math.max(e.last, m.at || 0); (m.alts || []).slice(1).forEach(a => e.alts.add(a));
+      by.set(k, e);
+    }
+    const rows = [...by.values()].sort((a, b) => b.n - a.n || b.last - a.last);
+    $("misses").innerHTML = rows.map(e => `<li><b>${esc(e.text)}</b> × ${e.n} <span class="muted">· ${esc(new Date(e.last).toLocaleDateString("en-IN"))}</span>
+      ${e.alts.size ? `<br><small class="muted">also heard: ${[...e.alts].slice(0, 4).map(esc).join(" / ")}</small>` : ""}</li>`).join("") || "<li>Nothing yet.</li>";
+  } catch (err) { $("misses").innerHTML = `<li class="bad">${esc(err.code || err.message)}</li>`; }
 };

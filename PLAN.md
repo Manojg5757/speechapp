@@ -235,11 +235,11 @@ then **stop for the owner to test on her phone**.
   exactly as before, and the rules tests pass.
 
 ### Phase 1 — Voice bill (1 week)
-- [ ] `src/nlu/` with `addToBill`, `closeBill`, `undo`, `find`, multi-item splitting, Tamil numbers.
-- [ ] `tests/utterances.json` golden set (start with 60+ cases; see §9) + `tests/nlu.test.js`.
-- [ ] Bill tray UI, spoken running total ("மொத்தம் ₹52"), Undo, cash/UPI/credit close (credit
+- [x] `src/nlu/` with `addToBill`, `closeBill`, `undo`, `find`, multi-item splitting, Tamil numbers.
+- [x] `tests/utterances.json` golden set (start with 60+ cases; see §9) + `tests/nlu.test.js`.
+- [x] Bill tray UI, spoken running total ("மொத்தம் ₹52"), Undo, cash/UPI/credit close (credit
       customer can be a stub until Phase 2), batch write, stock decrement.
-- [ ] Optional WhatsApp bill share.
+- [x] Optional WhatsApp bill share.
 - **Done when:** "ரெண்டு அரை இஞ்ச் எல்போ, ஒரு டேப்" makes a 2-line bill with the right total
   in one go; Undo removes the last line; a bill closed offline syncs once back online.
 

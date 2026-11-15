@@ -49,6 +49,33 @@
     </section>
 
     <section class="card">
+      <h2>Shop settings</h2>
+      <p class="muted">The UPI ID makes the QR code on the phone (made on the phone, works offline).</p>
+      <form id="settings" class="login">
+        <input id="setShop" placeholder="Shop name">
+        <input id="setUpi" placeholder="UPI ID, e.g. 98xxxxxx@okaxis" autocapitalize="off">
+        <input id="setUpiName" placeholder="Name shown in the UPI app">
+        <input id="setEmails" placeholder="Allowed emails, comma separated">
+        <button class="btn" type="submit">Save</button>
+      </form>
+      <p id="setMsg" class="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Customers <span id="custCount" class="muted"></span></h2>
+      <p class="muted">Credit balances, highest first. They change only through the app (credit, payment, Undo).</p>
+      <ol id="customers" class="logs"></ol>
+    </section>
+
+    <section class="card">
+      <h2>Not understood</h2>
+      <p class="muted">What she said that the app didn't get, most frequent first. Add these words to the
+        product's "Other names" in the sheet and import again.</p>
+      <button id="loadMisses" class="btn ghost">Show</button>
+      <ol id="misses" class="logs"></ol>
+    </section>
+
+    <section class="card">
       <h2>Logs</h2>
       <p class="muted">Errors from the phones, newest first. She never sees these.</p>
       <button id="loadLogs" class="btn ghost">Show last 50</button>
