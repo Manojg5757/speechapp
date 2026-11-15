@@ -1,14 +1,16 @@
 # Setup (owner, once)
 
 You have already: created the Firebase project, added the web app, turned on
-Google sign-in and created Firestore (asia-south1). The web config is in `.env`
+sign-in and created Firestore (asia-south1). The web config is in `.env`
 (not in git; `.env.example` lists the names).
 
-## 0. Turn on anonymous sign-in
+## 0. Sign-in accounts (email + password)
 
-Firebase console → **Authentication → Sign-in method → Add new provider → Anonymous → Enable**.
-Her phone uses this to sign itself in, so she never sees a sign-in screen.
-(Google sign-in stays on: you use it on the admin page.)
+1. Firebase console → **Authentication → Sign-in method**: **Email/Password** enabled.
+2. **Authentication → Users → Add user**: one for you, one for your mother
+   (any email and a password you choose). You type hers on her phone once.
+3. **Authentication → Settings → User actions**: untick **Enable create (sign-up)**,
+   so nobody else can make an account from the app's public key.
 
 ## 1. Who may use the app: `settings/shop`
 
@@ -17,9 +19,8 @@ Firebase console → **Firestore Database → Data → Start collection**
 - Collection ID: `settings`
 - Document ID: `shop`
 - Fields:
-  - `adminEmail` (string): your Gmail
-  - `allowedEmails` (array of strings): your Gmail
-  - `allowedUids` (array): leave empty. The admin page adds phones here.
+  - `adminEmail` (string): your email (from step 0)
+  - `allowedEmails` (array of strings): your email **and** her email (the ones from step 0)
   - `shopName` (string): the shop's name
 
 Emails are kept here, not in the code, because the GitHub repo is public.
@@ -46,28 +47,26 @@ Render dashboard → the static site:
 GitHub Pages is no longer used. In GitHub → Settings → Pages, set Source to "None"
 (the deploy workflow has been removed).
 
-## 4. Let Google sign-in work on the Render address
+## 4. Allow the Render address
 
 Firebase console → **Authentication → Settings → Authorized domains → Add domain**:
 your Render address, e.g. `kadai.onrender.com`.
 
 ## 5. Load the products
 
-Open `https://<your-render-address>/admin.html`, sign in with your Gmail, then either
+Open `https://<your-render-address>/admin.html`, sign in with your email and password, then either
 **Choose CSV file** (Google Sheets → File → Download → CSV) or **Load sample products**.
 Check the preview, then **Import**. Use **Export CSV** any time for a backup.
 
 ## 6. Her phone
 
-1. With internet on, open the app in Chrome on her phone. There's no sign-in: it shows
-   a **4-digit phone code**.
-2. On your phone or computer, open `admin.html` → **Phones**. Find that code, type a name
-   (e.g. "Amma phone") and press **Allow**. Her screen switches to the products by itself.
-3. On her phone: Chrome menu → **Add to Home screen**.
+1. Open the app in Chrome on her phone, type her email and password once, **Sign in**.
+   The phone remembers it; she never sees this again.
+2. Chrome menu → **Add to Home screen**.
 
 After that it opens like an app and works without internet (the mic itself still needs
-internet; typing always works). If her phone's Chrome data is ever cleared, or she gets a
-new phone, it shows a new code; allow it again (and **Remove** the old one).
+internet; typing always works). If her phone's Chrome data is cleared or she gets a new
+phone, sign in once more.
 
 ## Developing
 

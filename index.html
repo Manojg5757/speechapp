@@ -37,13 +37,15 @@
     </div>
   </header>
 
-  <section class="signin" id="signin" hidden>
-    <p class="signin-t" id="waitFirst">வணக்கம்! முதல் முறை மட்டும் இணையம் தேவை. கொஞ்சம் காத்திருங்கள்…<br><small>First time only: needs internet. Please wait…</small></p>
-    <div id="waitCode" hidden>
-      <p class="signin-t">இந்த போனை மகன் அனுமதிக்க வேண்டும். இந்த எண்ணை அவனிடம் சொல்லுங்கள்:<br><small>Ask the owner to allow this phone. Phone code:</small></p>
-      <p class="device-code" id="deviceCode">…</p>
-    </div>
-  </section>
+  <form class="signin" id="signin" hidden autocomplete="on">
+    <p class="signin-t">வணக்கம்! ஒரு தடவை மட்டும் உள்நுழையுங்கள்.<br><small>Sign in once. The phone remembers it.</small></p>
+    <label class="field"><span>மின்னஞ்சல் · Email</span>
+      <input id="siEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+    <label class="field"><span>கடவுச்சொல் · Password</span>
+      <input id="siPass" type="password" autocomplete="current-password" required></label>
+    <button class="signin-btn" id="signinBtn" type="submit">உள்நுழை · Sign in</button>
+    <p class="signin-msg" id="signinMsg" role="status"></p>
+  </form>
 
   <section id="best"></section>
   <h2 id="moreTitle">மற்றவை · Other matches</h2>

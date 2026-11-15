@@ -2,12 +2,11 @@ rules_version = '2';
 
 // Who can use the app is set in settings/shop (create it once in the Firebase console):
 //   adminEmail:    the owner's Gmail (opens admin.html, changes settings, deletes products)
-//   allowedEmails: every Gmail that may use the app — include the owner's too
-//   allowedUids:   phones the owner has allowed on the admin page (filled in by admin.html)
+//   allowedEmails: every email that may use the app — include the owner's too
 // Emails are not written here because this repository is public.
 //
-// Her phone never shows a sign-in screen: it signs in anonymously by itself and
-// registers in devices/{uid}. The owner allows it once on the admin page.
+// Sign-in is email + password (accounts made by the owner in the Firebase console,
+// with sign-up turned off), or a verified Google account.
 //
 // Nothing that records money or stock can be deleted. Mistakes are fixed with a
 // reversing entry (PLAN.md §3 rule 2).
@@ -17,24 +16,17 @@ service cloud.firestore {
     function shop() {
       return get(/databases/$(database)/documents/settings/shop).data;
     }
+    // The signed-in email, if we can trust it: a password account, or a verified one
     function email() {
-      return request.auth.token.get('email_verified', false) == true ? request.auth.token.get('email', '') : '';
+      return request.auth.token.get('email_verified', false) == true
+          || request.auth.token.firebase.sign_in_provider == 'password'
+        ? request.auth.token.get('email', '') : '';
     }
     function allowed() {
-      return request.auth != null && (
-        (email() != '' && email() in shop().get('allowedEmails', [])) ||
-        request.auth.uid in shop().get('allowedUids', []));
+      return request.auth != null && email() != '' && email() in shop().get('allowedEmails', []);
     }
     function admin() {
       return request.auth != null && email() != '' && email() == shop().adminEmail;
-    }
-
-    // A phone registers itself (not allowed yet) and watches its own entry
-    match /devices/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid || admin());
-      allow create: if request.auth != null && request.auth.uid == uid
-                    && request.resource.data.allowed == false;
-      allow update, delete: if admin();
     }
 
     match /settings/{id} {

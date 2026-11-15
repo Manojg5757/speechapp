@@ -1,11 +1,11 @@
 # Changelog
 
-## No sign-in for her (2026-11-15)
+## Email + password sign-in (2026-11-15)
 
-- Her phone signs itself in (Firebase anonymous auth); no sign-in screen at all.
-- New phones show a 4-digit code; the owner allows the phone once in admin.html → Phones.
-  Rules: an allowed phone (settings/shop.allowedUids) counts like an allowed email.
-- Google sign-in remains only on the admin page, for the owner.
+- Sign-in is email + password on both the app and admin.html (accounts made in the
+  Firebase console). Typed once per phone; the phone remembers it.
+- Rules accept password accounts on the allowed list (they aren't "verified" by email).
+- The short-lived anonymous / phone-code approval is removed.
 
 ## Phase 0: Foundations (2026-11-15)
 

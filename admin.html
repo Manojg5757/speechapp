@@ -16,18 +16,15 @@
   </header>
 
   <section id="gate" class="card">
-    <p id="gateMsg">Sign in with the owner's Google account.</p>
-    <button id="in" class="btn">Sign in with Google</button>
+    <p id="gateMsg">Sign in with the owner's email and password.</p>
+    <form id="in" class="login">
+      <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+      <input id="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
   </section>
 
   <div id="app" hidden>
-    <section class="card">
-      <h2>Phones</h2>
-      <p class="muted">Her phone has no sign-in. Open the app on it once; it shows a 4-digit phone code.
-        Allow the phone with that code here. Only allowed phones can see the shop's data.</p>
-      <ul id="devices" class="devices"></ul>
-    </section>
-
     <section class="card">
       <h2>Products <span id="count" class="muted"></span></h2>
       <p class="muted">Import the product sheet as CSV (Google Sheets: File → Download → .csv). Same columns as

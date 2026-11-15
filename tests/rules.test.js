@@ -19,8 +19,17 @@ async function seed(path, fields) {
 }
 
 const apps = [];
-function phone(uid) {
-  const app = initializeApp({ projectId: PROJECT, apiKey: "test" }, "p" + apps.length);
+// An email + password account (made in the console; not "verified")
+function pw(email) {
+  const app = initializeApp({ projectId: PROJECT, apiKey: "test" }, "w" + apps.length);
+  apps.push(app);
+  const db = getFirestore(app);
+  const [h, p] = HOST.split(":");
+  connectFirestoreEmulator(db, h, +p, { mockUserToken: { user_id: "pw-" + email, email, email_verified: false, firebase: { sign_in_provider: "password" } } });
+  return db;
+}
+function anon(uid) {
+  const app = initializeApp({ projectId: PROJECT, apiKey: "test" }, "a" + apps.length);
   apps.push(app);
   const db = getFirestore(app);
   const [h, p] = HOST.split(":");
@@ -39,15 +48,15 @@ const ok = p => expect(p).resolves.not.toThrow();
 const denied = p => expect(p).rejects.toMatchObject({ code: "permission-denied" });
 
 describe.skipIf(!HOST)("firestore.rules", () => {
-  let owner, mom, stranger, nobody, unverified, momPhone, newPhone;
+  let owner, mom, stranger, nobody, unverified, momPw, ownerPw, strangerPw, anonymous;
 
   beforeAll(() => {
     owner = as(OWNER); mom = as(MOM); stranger = as(STRANGER); nobody = as(null); unverified = as(MOM, false);
-    momPhone = phone("amma-phone"); newPhone = phone("new-phone");
+    momPw = pw(MOM); ownerPw = pw(OWNER); strangerPw = pw(STRANGER); anonymous = anon("x");
   });
   beforeEach(async () => {
     await fetch(`http://${HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
-    await seed("settings/shop", { adminEmail: OWNER, allowedEmails: [OWNER, MOM], allowedUids: ["amma-phone"], shopName: "Test" });
+    await seed("settings/shop", { adminEmail: OWNER, allowedEmails: [OWNER, MOM], shopName: "Test" });
     await seed("products/pvc-elbow", { name: "PVC elbow", sellCount: 0 });
     await seed("ledger/l1", { customerId: "c1", kind: "credit", amount: 250 });
     await seed("bills/b1", { total: 52, status: "closed" });
@@ -88,26 +97,16 @@ describe.skipIf(!HOST)("firestore.rules", () => {
     await ok(getDoc(doc(owner, "logs", ref.id)));
     await denied(addDoc(collection(stranger, "logs"), { msg: "spam" }));
   });
-  it("an allowed phone works with no sign-in; a new phone doesn't", async () => {
-    await ok(getDoc(doc(momPhone, "products/pvc-elbow")));
-    await ok(updateDoc(doc(momPhone, "products/pvc-elbow"), { sellCount: 2 }));
-    await denied(getDoc(doc(newPhone, "products/pvc-elbow")));
-    await denied(setDoc(doc(newPhone, "ledger/x"), { amount: 1 }));
+  it("email + password accounts on the list work", async () => {
+    await ok(getDoc(doc(momPw, "products/pvc-elbow")));
+    await ok(updateDoc(doc(momPw, "products/pvc-elbow"), { sellCount: 2 }));
+    await denied(updateDoc(doc(momPw, "settings/shop"), { allowedEmails: [MOM, STRANGER] }));
+    await ok(updateDoc(doc(ownerPw, "settings/shop"), { shopName: "Owner via password" }));
   });
-  it("a phone registers itself but can't allow itself", async () => {
-    await ok(setDoc(doc(newPhone, "devices/new-phone"), { allowed: false, ua: "x" }));
-    await ok(getDoc(doc(newPhone, "devices/new-phone")));
-    await denied(updateDoc(doc(newPhone, "devices/new-phone"), { allowed: true }));
-    await denied(setDoc(doc(newPhone, "devices/other"), { allowed: false }));
-    await denied(setDoc(doc(stranger, "devices/someone@example.com"), { allowed: true }));
-    await denied(updateDoc(doc(newPhone, "settings/shop"), { allowedUids: ["new-phone"] }));
-    await denied(updateDoc(doc(momPhone, "settings/shop"), { allowedUids: ["amma-phone", "new-phone"] }));
-  });
-  it("the owner allows a phone", async () => {
-    await ok(setDoc(doc(newPhone, "devices/new-phone"), { allowed: false }));
-    await ok(updateDoc(doc(owner, "settings/shop"), { allowedUids: ["amma-phone", "new-phone"] }));
-    await ok(updateDoc(doc(owner, "devices/new-phone"), { allowed: true }));
-    await ok(getDoc(doc(newPhone, "products/pvc-elbow")));
+  it("email + password accounts not on the list, and anonymous users, are blocked", async () => {
+    await denied(getDoc(doc(strangerPw, "products/pvc-elbow")));
+    await denied(getDoc(doc(anonymous, "products/pvc-elbow")));
+    await denied(setDoc(doc(anonymous, "ledger/x"), { amount: 1 }));
   });
   it("unknown collections are closed", async () => {
     await denied(setDoc(doc(mom, "other/x"), { a: 1 }));

@@ -1,7 +1,7 @@
 import "./style.css";
 import { CATS, SHELVES } from "./products.js";
 import { ITEMS, search, topScore, setProducts } from "./search.js";
-import { hasFirebase, onUser, autoSignIn, watchDevice, deviceCode, watchProducts, catchErrors, log } from "./db.js";
+import { hasFirebase, onUser, signIn, signOut, watchProducts, catchErrors, log } from "./db.js";
 import { fromDoc } from "./productDocs.js";
 import { speak, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
@@ -194,18 +194,18 @@ if (!hasFirebase) {
   listNote.textContent = "Sample products (no .env). Add the Firebase config to use the shop's list.";
 } else {
   setProducts([]); render(false);
-  // No sign-in screen for her: the phone signs itself in, and the owner allows the
-  // phone once on the admin page. Until then she sees this phone's code to tell him.
-  let stopProducts = null, stopDevice = null;
-  const waiting = code => {
+  // Sign in once with email + password (the owner types it on her phone); the phone
+  // remembers it, so after that the app opens straight to the products.
+  let stopProducts = null;
+  const stopList = () => { if (stopProducts) stopProducts(); stopProducts = null; };
+  const showSignIn = msg => {
+    stopList();
     document.body.classList.add("signed-out");
     $("signin").hidden = false;
-    $("deviceCode").textContent = code || "…";
-    $("waitFirst").hidden = !!code;
-    $("waitCode").hidden = !code;
+    $("signinMsg").textContent = msg || "";
     listNote.textContent = "";
   };
-  const ready = () => {
+  const showProducts = () => {
     document.body.classList.remove("signed-out");
     $("signin").hidden = true;
     if (stopProducts) return;
@@ -216,18 +216,27 @@ if (!hasFirebase) {
       listNote.textContent = docs.length
         ? `${docs.length} பொருட்கள் · ${docs.length} products${fromCache ? " · சேமித்தவை · saved copy" : ""}`
         : "பொருட்கள் இல்லை · No products yet — the owner adds them in admin.html";
-    }, () => { stopProducts = null; });
+    }, e => {
+      stopProducts = null;
+      // signed in, but this email isn't in settings/shop.allowedEmails
+      if (e.code === "permission-denied") { signOut(); showSignIn(MSG.notAllowed); }
+    });
   };
-  const stopList = () => { if (stopProducts) stopProducts(); stopProducts = null; };
-  const stopAll = () => { stopList(); if (stopDevice) stopDevice(); stopDevice = null; };
-
-  onUser(u => {
-    stopAll();
-    if (!u) return waiting("");
-    if (u.email) return ready(); // the owner, signed in on admin.html on this phone
-    stopDevice = watchDevice(u, ok => { if (ok) ready(); else { stopList(); waiting(deviceCode(u.uid)); } });
+  const MSG = {
+    wrong: "மின்னஞ்சல் அல்லது கடவுச்சொல் தவறு. · Wrong email or password.",
+    offline: "இணையம் இல்லை. இணையம் வந்ததும் மீண்டும் அழுத்துங்கள். · No internet — try again when online.",
+    wait: "நிறைய முறை முயற்சி. கொஞ்சம் கழித்து முயற்சிக்கவும். · Too many tries — wait a few minutes.",
+    notAllowed: "இந்த கணக்குக்கு அனுமதி இல்லை. · This account isn't on the shop's list.",
+  };
+  onUser(u => (u ? showProducts() : showSignIn()));
+  $("signin").addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = $("signinBtn"); btn.disabled = true; $("signinMsg").textContent = "…";
+    const err = await signIn($("siEmail").value, $("siPass").value);
+    btn.disabled = false;
+    if (err) $("signinMsg").textContent = MSG[err];
+    else { $("siPass").value = ""; $("signinMsg").textContent = ""; }
   });
-  autoSignIn();
 }
 
 // ---- Offline dot: green with internet, grey without. Never a popup.
