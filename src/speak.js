@@ -32,25 +32,48 @@ const LINES = {
   },
 };
 
+/*
+  How sizes are said, the way people say them at a hardware counter in Tamil Nadu:
+  "16 ஆம்ப்ஸ்", "ஒன்றரை ஸ்கொயர்", "முக்கால் இன்ச்", "9 வாட்ஸ்", "ஒரு கிலோ".
+  (A Tamil voice reads "ஆம்ப்" like "ஆம்", so it's always "ஆம்ப்ஸ்".)
+*/
 const SAY = {
-  en: { "0.5": "half", "0.25": "quarter", "0.75": "three fourth", "1.5": "one and a half",
-        inch: "inch", ft: "feet", mm: "mm", sqmm: "square mm", ml: "ml", l: "litre", w: "watt", a: "amp", kg: "kg", g: "gram", m: "metre" },
-  ta: { "0.5": "அரை", "0.25": "கால்", "0.75": "முக்கால்", "1.5": "ஒன்றரை", "2.5": "இரண்டரை",
-        inch: "இஞ்ச்", ft: "அடி", mm: "மில்லிமீட்டர்", sqmm: "சதுர மில்லிமீட்டர்", ml: "மில்லி", l: "லிட்டர்", w: "வாட்", a: "ஆம்ப்", kg: "கிலோ", g: "கிராம்", m: "மீட்டர்" },
+  en: {
+    frac: { "0.5": "half", "0.25": "quarter", "0.75": "three fourth", "1.5": "one and a half", "2.5": "two and a half" },
+    fracUnits: new Set(["inch", "kg", "l", "sqmm"]),
+    unit: { inch: "inch", ft: "feet", mm: "mm", sqmm: "square mm", ml: "ml", l: "litre", w: "watts", a: "amps", kg: "kg", g: "grams", m: "metre" },
+    word: {},
+    one: "one",
+  },
+  ta: {
+    frac: { "0.5": "அரை", "0.25": "கால்", "0.75": "முக்கால்", "1.5": "ஒன்றரை", "2.5": "இரண்டரை", "1.25": "ஒன்னேகால்" },
+    fracUnits: null, // every unit: "அரை கிலோ", "ஒன்றரை ஸ்கொயர்"
+    unit: { inch: "இன்ச்", ft: "அடி", mm: "எம்எம்", sqmm: "ஸ்கொயர்", ml: "எம்எல்", l: "லிட்டர்", w: "வாட்ஸ்", a: "ஆம்ப்ஸ்", kg: "கிலோ", g: "கிராம்", m: "மீட்டர்" },
+    // English words that turn up in size labels
+    word: { socket: "சாக்கெட்", sockets: "சாக்கெட்", way: "வே", pin: "பின்", core: "கோர்", pack: "பாக்கெட்", black: "கருப்பு", red: "சிவப்பு",
+            blue: "நீலம்", green: "பச்சை", white: "வெள்ளை", yellow: "மஞ்சள்" },
+    one: "ஒரு", // "ஒரு இன்ச்", "ஒரு கிலோ" — not "ஒன்று இன்ச்"
+  },
 };
 
-// '¾"' → "three fourth inch" / "முக்கால் இஞ்ச்";  "Black" → "Black" / "கருப்பு"
+// '¾"' → "முக்கால் இன்ச்" / "three fourth inch";  "16A" → "16 ஆம்ப்ஸ்" / "16 amps";  "Black" → "கருப்பு"
 export function sayLabel(label, taLabel, lang) {
   if (lang === "ta" && taLabel) return taLabel;
-  const c = canon(label);
-  if (!/\d/.test(c)) return label;
+  const L = SAY[lang], c = canon(label);
+  if (!/\d/.test(c)) return sayWords(label, L); // "Black" → "கருப்பு" (when no Tamil label is set)
   const tk = c.split(" ");
   return tk.map((t, i) => {
-    // fractions are said as words only for inches ("half inch"), not for "0.75 sq mm"
-    if (isNum(t)) return tk[i + 1] === "inch" && SAY[lang][t] ? SAY[lang][t] : t;
-    return SAY[lang][t] || t;
+    const next = tk[i + 1];
+    if (isNum(t)) {
+      const isUnit = next && next in L.unit;
+      if (L.frac[t] && isUnit && (!L.fracUnits || L.fracUnits.has(next))) return L.frac[t];
+      if (t === "1" && isUnit) return L.one;
+      return t;
+    }
+    return L.unit[t] || L.word[t] || t;
   }).join(" ");
 }
+const sayWords = (label, L) => String(label).split(/(\s+)/).map(w => L.word[w.toLowerCase()] || w).join("");
 
 export const line = (lang, key, ...args) => {
   const l = LINES[lang][key];
