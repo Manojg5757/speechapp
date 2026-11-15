@@ -12,6 +12,7 @@
   --bg:#0F171C; --surface:#18232A; --ink:#E8EEF0; --muted:#97A7AF; --line:#2B3A42;
   --tag:#F2B233; --tag-ink:#1B1608; --plumb:#74AEDC; --elec:#F0895B; --hw:#A3B1B8; --ok:#4CC172; --credit:#FF8A80; --upi:#B9A6FF; color-scheme:dark}
 *{box-sizing:border-box}
+html body{visibility:visible}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.45}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 .wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 40px;display:flex;flex-direction:column;gap:16px}
