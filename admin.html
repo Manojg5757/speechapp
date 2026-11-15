@@ -22,6 +22,12 @@
       <input id="pass" type="password" placeholder="Password" autocomplete="current-password" required>
       <button class="btn" type="submit">Sign in</button>
     </form>
+    <form id="setup" class="login" hidden>
+      <input id="shopName" placeholder="Shop name" value="Kadai">
+      <input id="momEmail" type="email" placeholder="Mother's sign-in email (optional, can add later)">
+      <button class="btn" type="submit">Create shop settings</button>
+      <p id="setupMsg" class="status"></p>
+    </form>
   </section>
 
   <div id="app" hidden>

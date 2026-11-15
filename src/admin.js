@@ -1,6 +1,6 @@
 import "./admin.css";
-import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, writeBatch } from "firebase/firestore";
-import { db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } from "./db.js";
+import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
+import { auth, db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } from "./db.js";
 import { sheetToProducts } from "./sheet.js";
 import { toDoc, docsToCSV, importPlan } from "./productDocs.js";
 import { PRODUCTS } from "./products.js";
@@ -23,12 +23,38 @@ if (!hasFirebase) {
     if (!err) $("pass").value = "";
   };
   $("out").onclick = () => signOut();
+  $("setup").onsubmit = async e => {
+    e.preventDefault();
+    const u = auth.currentUser, other = $("momEmail").value.trim().toLowerCase();
+    const emails = [...new Set([u.email.toLowerCase(), ...(other ? [other] : [])])];
+    $("setupMsg").textContent = "Saving…";
+    try {
+      await setDoc(doc(db, "settings", "shop"), {
+        shopName: $("shopName").value.trim() || "Kadai", adminEmail: u.email.toLowerCase(),
+        allowedEmails: emails, createdAt: serverTimestamp(),
+      });
+      location.reload();
+    } catch (err) {
+      // The rules are already published, so only the Firebase console can create it now
+      $("setupMsg").innerHTML = err.code === "permission-denied"
+        ? "The security rules are already published, so this has to be done in the Firebase console (Firestore → Data → settings/shop). See SETUP.md."
+        : "Failed: " + esc(err.code || err.message);
+    }
+  };
   onUser(async u => {
     $("who").textContent = u ? u.email : "";
     $("out").hidden = !u; $("in").hidden = !!u;
     if (!u) { $("gate").hidden = false; $("app").hidden = true; $("gateMsg").textContent = "Sign in with the owner's email and password."; return; }
     const shop = await getShop();
-    if (!shop || shop.adminEmail !== u.email) {
+    $("setup").hidden = true;
+    if (!shop) {
+      // First time: settings/shop doesn't exist yet. Offer to create it with this email as admin.
+      $("gate").hidden = false; $("app").hidden = true;
+      $("gateMsg").innerHTML = `First-time setup: no shop settings yet. Create them with <b>${esc(u.email)}</b> as the admin.`;
+      $("setup").hidden = false;
+      return;
+    }
+    if (shop.adminEmail !== u.email) {
       $("gate").hidden = false; $("app").hidden = true;
       $("gateMsg").innerHTML = shop
         ? `${esc(u.email)} is not the admin. Set <code>adminEmail</code> in <code>settings/shop</code>.`
