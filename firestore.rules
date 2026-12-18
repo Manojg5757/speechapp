@@ -5,8 +5,11 @@ rules_version = '2';
 //   allowedEmails: every email that may use the app — include the owner's too
 // Emails are not written here because this repository is public.
 //
-// Sign-in is email + password (accounts made by the owner in the Firebase console,
-// with sign-up turned off), or a verified Google account.
+// The shop phones have no login screen: each signs in anonymously and asks once
+// (phones/{uid}); the owner approves it in admin.html, which adds its id to
+// settings/shop.phones. admin.html uses email + password (accounts made by the owner
+// in the Firebase console, sign-up turned off) or a verified Google account.
+// Anonymous ids that aren't in settings/shop.phones can do nothing but ask.
 //
 // Nothing that records money or stock can be deleted. Mistakes are fixed with a
 // reversing entry (PLAN.md §3 rule 2).
@@ -23,10 +26,22 @@ service cloud.firestore {
         ? request.auth.token.get('email', '') : '';
     }
     function allowed() {
-      return request.auth != null && email() != '' && email() in shop().get('allowedEmails', []);
+      return request.auth != null
+        && ((email() != '' && email() in shop().get('allowedEmails', []))
+            || request.auth.uid in shop().get('phones', []));
     }
     function admin() {
       return request.auth != null && email() != '' && email() == shop().adminEmail;
+    }
+
+    // A phone asking to be approved: it can write its own request once, and read it
+    match /phones/{uid} {
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.at == request.time;
+      allow read: if request.auth != null && (request.auth.uid == uid || admin());
+      allow delete: if admin();
     }
 
     match /settings/{id} {

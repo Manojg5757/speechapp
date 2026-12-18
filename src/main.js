@@ -1,7 +1,8 @@
 import "./style.css";
 import { CATS, SHELVES } from "./products.js";
 import { ITEMS, search, topScore, setProducts } from "./search.js";
-import { hasFirebase, onUser, signIn, signOut, watchProducts, catchErrors, log } from "./db.js";
+import { hasFirebase, onUser, signInQuietly, askToJoin, signOut, watchProducts, catchErrors, log } from "./db.js";
+import { phoneCode, deviceName } from "./phone.js";
 import { fromDoc } from "./productDocs.js";
 import { speak, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
@@ -16,6 +17,7 @@ try { if (localStorage.getItem("speakOn") === "0") speakOn = false; } catch (e) 
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const rupee = n => (typeof n === "number" ? "₹" + n.toLocaleString("en-IN") : "₹—");
+const dash = n => (n === undefined || n === null || n === "" ? "—" : n); // shelf or box not filled in yet
 const catOf = c => CATS[c] || { ta: c, en: c, color: "var(--hw)" }; // a new category typed in the sheet
 const shelfCount = () => Math.max(SHELVES, ...ITEMS.flatMap(it => it.vars.map(v => v.s || 0)));
 const priceRange = vs => {
@@ -29,7 +31,7 @@ const ICON_SAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function bestCard(r) {
   const { it } = r, c = catOf(it.c), vi = picked ?? r.vi, v = vi != null ? it.vars[vi] : null;
   const vs = it.vars, sameShelf = vs.every(x => x.s === vs[0].s);
-  const shelf = v ? v.s : sameShelf ? vs[0].s : "—";
+  const shelf = dash(v ? v.s : sameShelf ? vs[0].s : undefined);
   const onShelves = new Set(v ? [v.s] : vs.map(x => x.s));
   let strip = ""; for (let i = 1; i <= shelfCount(); i++) strip += `<span class="${onShelves.has(i) ? "on" : ""}">${i}</span>`;
   const others = [...it.names.slice(1), ...it.tas.slice(1)];
@@ -42,15 +44,15 @@ function bestCard(r) {
    ${productImage(v ? v.img : it.img, "pic", v && v.color)}</div>
   ${r.missing && vi == null ? `<p class="miss"><b>${esc(r.missing.toUpperCase())}</b> இல்லை · not available. கீழே உள்ளவை · Available:</p>` : ""}
   ${it.multi ? `<div class="vars"><span class="k">வகை · Options${vi == null ? " — தேர்வு செய்யுங்கள் · pick one" : ""}</span><div class="vchips">${vs.map((x, i) =>
-    `<button class="vchip" data-vi="${i}" aria-pressed="${i === vi}"><span>${x.color ? `<i class="swatch" style="background:${x.color}"></i>` : ""}${esc(x.label)}</span><small>${rupee(x.p)}${x.b !== vs[0].b || x.s !== vs[0].s || i === 0 ? ` · S${x.s} B${x.b}` : ""}</small></button>`).join("")}</div></div>` : ""}
+    `<button class="vchip" data-vi="${i}" aria-pressed="${i === vi}"><span>${x.color ? `<i class="swatch" style="background:${x.color}"></i>` : ""}${esc(x.label)}</span><small>${rupee(x.p)}${x.b !== vs[0].b || x.s !== vs[0].s || i === 0 ? ` · S${dash(x.s)} B${dash(x.b)}` : ""}</small></button>`).join("")}</div></div>` : ""}
   <div class="loc">
    <div><span class="k">அலமாரி<br>Shelf</span><span class="v">${shelf}</span></div>
-   <div><span class="k">பெட்டி<br>Box</span><span class="v">${v ? v.b : "—"}</span></div>
+   <div><span class="k">பெட்டி<br>Box</span><span class="v">${v ? dash(v.b) : "—"}</span></div>
    <div class="price"><span class="k">விலை<br>Price</span><span class="v${v ? "" : " range"}">${v ? rupee(v.p) : priceRange(vs)}</span><span class="unit">${esc((v || vs[0]).u || "")}</span></div>
   </div>
-  <p class="strip-cap">${v || sameShelf ? `கடையில் அலமாரி ${shelf} · Shelf ${shelf} in the shop` : "அளவைப் பொறுத்து அலமாரி மாறும் · Shelf depends on the option"}</p>
+  <p class="strip-cap">${shelf === "—" ? "அலமாரி இன்னும் குறிக்கவில்லை · Shelf not set yet" : v || sameShelf ? `கடையில் அலமாரி ${shelf} · Shelf ${shelf} in the shop` : "அளவைப் பொறுத்து அலமாரி மாறும் · Shelf depends on the option"}</p>
   <div class="strip" aria-hidden="true">${strip}</div>
-  <div class="label-foot"><span class="note">${v ? `Box ${v.b} on shelf ${v.s}` : `${vs.length} options`}</span>
+  <div class="label-foot"><span class="note">${v ? (shelf === "—" ? "" : `Box ${dash(v.b)} on shelf ${v.s}`) : `${vs.length} options`}</span>
    <button class="say" id="sayBtn">${ICON_SAY}சொல்லு · Speak</button></div>
   <button class="add-bill" id="addBill">+ பில்லில் சேர் <small>· Add to bill</small></button>
  </article>`;
@@ -58,9 +60,9 @@ function bestCard(r) {
 
 function row(r) {
   const { it } = r, v = r.vi != null ? it.vars[r.vi] : null;
-  const shelves = [...new Set(it.vars.map(x => x.s))].join(", ");
+  const shelves = [...new Set(it.vars.map(x => dash(x.s)))].join(", ");
   const where = v
-    ? `S${v.s} · B${v.b}<small>${rupee(v.p)}</small>`
+    ? `S${dash(v.s)} · B${dash(v.b)}<small>${rupee(v.p)}</small>`
     : `S${shelves}<small>${it.vars.length} options · ${priceRange(it.vars)}</small>`;
   return `<li><button class="row" data-i="${it.i}" data-vi="${r.vi ?? ""}" style="--cat:${catOf(it.c).color}">
   ${productImage(v ? v.img : it.img, "thumb", v && v.color) || `<span class="thumb"></span>`}<span class="n">${esc(it.name)}${v && v.label ? ` <span class="vtag">${esc(v.label)}</span>` : ""}</span><span class="t">${esc(it.ta)}</span>
@@ -217,25 +219,33 @@ if (!hasFirebase) {
   listNote.textContent = "Sample products (no .env). Add the Firebase config to use the shop's list.";
 } else {
   setProducts([]); render(false);
-  // Sign in once with email + password (the owner types it on her phone); the phone
-  // remembers it, so after that the app opens straight to the products.
-  let stopProducts = null;
+  // No login screen: the phone signs in quietly with its own id. The first time, the
+  // owner approves this phone in admin.html (one tap); after that it opens straight to
+  // the products, also offline.
+  let stopProducts = null, retry = null;
   const stopList = () => { if (stopProducts) stopProducts(); stopProducts = null; };
-  const showSignIn = msg => {
+  const MSG = {
+    offline: "முதல் தடவை இணையம் வேண்டும். இணையம் வந்ததும் தானே திறக்கும். · Needs internet the first time; it opens by itself when online.",
+    waiting: "இந்த ஃபோனை கடை உரிமையாளர் ஒரு தடவை அனுமதிக்க வேண்டும். · The owner needs to approve this phone once in admin.",
+  };
+  const showGate = (msg, uid) => {
     stopList();
     document.body.classList.add("signed-out");
     $("signin").hidden = false;
-    $("signinMsg").textContent = msg || "";
+    $("signinMsg").textContent = msg;
+    $("phoneCode").textContent = uid ? phoneCode(uid) : "";
+    $("phoneCodeRow").hidden = !uid;
     listNote.textContent = "";
   };
   let counterOn = false;
-  const showProducts = () => {
+  const showProducts = u => {
     if (!counterOn) { counterOn = true; startCounter(); }
     document.body.classList.remove("signed-out");
     $("signin").hidden = true;
     if (stopProducts) return;
     listNote.textContent = "பொருட்கள் வருகின்றன… · Loading products…";
     stopProducts = watchProducts((docs, fromCache) => {
+      clearTimeout(retry);
       setProducts(docs.map(fromDoc).sort((a, b) => a.n.localeCompare(b.n)));
       render(false);
       listNote.textContent = docs.length
@@ -243,25 +253,21 @@ if (!hasFirebase) {
         : "பொருட்கள் இல்லை · No products yet — the owner adds them in admin.html";
     }, e => {
       stopProducts = null;
-      // signed in, but this email isn't in settings/shop.allowedEmails
-      if (e.code === "permission-denied") { signOut(); showSignIn(MSG.notAllowed); }
+      if (e.code !== "permission-denied") return;
+      if (!u.isAnonymous) { signOut(); return; } // an old email account that's no longer on the list
+      // Not approved yet: ask once, then look again every 20 seconds
+      askToJoin(deviceName(navigator.userAgent));
+      showGate(MSG.waiting, u.uid);
+      clearTimeout(retry);
+      retry = setTimeout(() => showProducts(u), 20000);
     });
   };
-  const MSG = {
-    wrong: "மின்னஞ்சல் அல்லது கடவுச்சொல் தவறு. · Wrong email or password.",
-    offline: "இணையம் இல்லை. இணையம் வந்ததும் மீண்டும் அழுத்துங்கள். · No internet — try again when online.",
-    wait: "நிறைய முறை முயற்சி. கொஞ்சம் கழித்து முயற்சிக்கவும். · Too many tries — wait a few minutes.",
-    notAllowed: "இந்த கணக்குக்கு அனுமதி இல்லை. · This account isn't on the shop's list.",
+  const quiet = async () => {
+    if (await signInQuietly()) showGate(MSG.offline);
   };
-  onUser(u => (u ? showProducts() : showSignIn()));
-  $("signin").addEventListener("submit", async e => {
-    e.preventDefault();
-    const btn = $("signinBtn"); btn.disabled = true; $("signinMsg").textContent = "…";
-    const err = await signIn($("siEmail").value, $("siPass").value);
-    btn.disabled = false;
-    if (err) $("signinMsg").textContent = MSG[err];
-    else { $("siPass").value = ""; $("signinMsg").textContent = ""; }
-  });
+  let currentUserSet = false;
+  addEventListener("online", () => { if (!currentUserSet) quiet(); });
+  onUser(u => { currentUserSet = !!u; u ? showProducts(u) : quiet(); });
 }
 
 // ---- Offline dot: green with internet, grey without. Never a popup.

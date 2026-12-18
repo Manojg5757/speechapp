@@ -2,7 +2,7 @@
 // (skipped by plain `npm test`, which has no emulator)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { deleteApp, initializeApp } from "firebase/app";
-import { addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, setDoc, terminate, updateDoc } from "firebase/firestore";
+import { addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, serverTimestamp, setDoc, terminate, updateDoc } from "firebase/firestore";
 
 const HOST = process.env.FIRESTORE_EMULATOR_HOST;
 const PROJECT = "demo-kadai";
@@ -107,6 +107,27 @@ describe.skipIf(!HOST)("firestore.rules", () => {
     await denied(getDoc(doc(strangerPw, "products/pvc-elbow")));
     await denied(getDoc(doc(anonymous, "products/pvc-elbow")));
     await denied(setDoc(doc(anonymous, "ledger/x"), { amount: 1 }));
+  });
+  it("an approved phone (anonymous id in settings/shop.phones) works", async () => {
+    await seed("settings/shop", { adminEmail: OWNER, allowedEmails: [OWNER, MOM], phones: ["phone1"], shopName: "Test" });
+    const phone = anon("phone1");
+    await ok(getDoc(doc(phone, "products/pvc-elbow")));
+    await ok(setDoc(doc(phone, "ledger/p1"), { amount: 1 }));
+    await denied(deleteDoc(doc(phone, "products/pvc-elbow")));
+    await denied(setDoc(doc(phone, "settings/shop"), { phones: ["phone1", "x"] }, { merge: true }));
+  });
+  it("a new phone can only ask to be approved, once, for itself", async () => {
+    const phone = anon("phone2");
+    await denied(getDoc(doc(phone, "products/pvc-elbow")));
+    await ok(setDoc(doc(phone, "phones/phone2"), { name: "Android · Test", at: serverTimestamp() }));
+    await ok(getDoc(doc(phone, "phones/phone2")));
+    await denied(setDoc(doc(phone, "phones/phone2"), { name: "again", at: serverTimestamp() }));
+    await denied(setDoc(doc(phone, "phones/other"), { name: "x", at: serverTimestamp() }));
+    await denied(setDoc(doc(anon("phone3"), "phones/phone3"), { name: "x", at: serverTimestamp(), phones: ["phone3"] }));
+    await denied(getDoc(doc(anon("phone3"), "phones/phone2")));
+    await ok(getDoc(doc(owner, "phones/phone2")));
+    await denied(deleteDoc(doc(mom, "phones/phone2")));
+    await ok(deleteDoc(doc(owner, "phones/phone2")));
   });
   it("unknown collections are closed", async () => {
     await denied(setDoc(doc(mom, "other/x"), { a: 1 }));

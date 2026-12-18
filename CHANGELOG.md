@@ -1,5 +1,20 @@
 # Changelog
 
+## Import the shop's product list (2026-12-18, branch `sheet-import-shop-list`)
+
+- The admin CSV import reads the shop's own product list sheet (one row per item) as well as
+  the template. Sizes of one item are grouped into one product, so "pipe 1 inch" or
+  "elbow 75" picks the size. Every column is kept in Firestore and in Export CSV
+  (min price, SKU, brand, customer answer, popularity, price source, spec, subcategory, stock qty).
+- Items with no picture get a built-in drawing from their name or subcategory (pipe, elbow, valve, coil, MCB…),
+  so her cards aren't blank. A `picture` column in the sheet overrides it.
+- Empty shelf or box no longer shows or says "undefined": the card shows "—" and the voice skips it.
+- No login screen on the shop phones. Each phone signs in quietly (Firebase anonymous sign-in)
+  and asks once; the owner approves it in admin.html → **Phones**. Unapproved ids still can't
+  read or write anything. admin.html keeps the owner's email + password. Needs the new
+  `firestore.rules` published and **Anonymous** sign-in turned on (SETUP.md).
+- Tests: `tests/shoplist.test.js`, `tests/phone.test.js`, new cases in `tests/rules.test.js`.
+
 ## Phase 1: Voice bill, plus the credit book (2026-11-15)
 
 - **Speech understanding** (`src/nlu/`, rules only, runs on the phone): Tamil, Tamil-in-English

@@ -6,9 +6,10 @@ sign-in and created Firestore (asia-south1). The web config is in `.env`
 
 ## 0. Sign-in accounts (email + password)
 
-1. Firebase console → **Authentication → Sign-in method**: **Email/Password** enabled.
-2. **Authentication → Users → Add user**: one for you, one for your mother
-   (any email and a password you choose). You type hers on her phone once.
+1. Firebase console → **Authentication → Sign-in method**: **Email/Password** enabled,
+   and **Anonymous** enabled (the shop phones sign in quietly with it; there is no login screen).
+2. **Authentication → Users → Add user**: one for you (for admin.html).
+   The shop phones don't need an account: you approve each phone once (step 6).
 3. **Authentication → Settings → User actions**: untick **Enable create (sign-up)**,
    so nobody else can make an account from the app's public key.
 
@@ -20,7 +21,8 @@ Firebase console → **Firestore Database → Data → Start collection**
 - Document ID: `shop`
 - Fields:
   - `adminEmail` (string): your email (from step 0)
-  - `allowedEmails` (array of strings): your email **and** her email (the ones from step 0)
+  - `allowedEmails` (array of strings): your email (from step 0)
+  - `phones` (array): leave it out; admin.html fills it when you approve a phone
   - `shopName` (string): the shop's name
 
 Emails are kept here, not in the code, because the GitHub repo is public.
@@ -60,13 +62,15 @@ Check the preview, then **Import**. Use **Export CSV** any time for a backup.
 
 ## 6. Her phone
 
-1. Open the app in Chrome on her phone, type her email and password once, **Sign in**.
-   The phone remembers it; she never sees this again.
-2. Chrome menu → **Add to Home screen**.
+1. Open the app in Chrome on her phone (with internet). There's no login: it shows
+   "the owner needs to approve this phone" and a 6-letter phone code.
+2. On your side, open admin.html → **Phones**, check the code matches, tap **Approve**.
+   Her phone opens the products by itself within about 20 seconds.
+3. Chrome menu → **Add to Home screen**.
 
 After that it opens like an app and works without internet (the mic itself still needs
 internet; typing always works). If her phone's Chrome data is cleared or she gets a new
-phone, sign in once more.
+phone, it shows a new code: approve it, and **Remove** the old one.
 
 ## Developing
 
