@@ -6,6 +6,8 @@
   the template. Sizes of one item are grouped into one product, so "pipe 1 inch" or
   "elbow 75" picks the size. Every column is kept in Firestore and in Export CSV
   (min price, SKU, brand, customer answer, popularity, price source, spec, subcategory, stock qty).
+- Items with no picture get a built-in drawing from their name or subcategory (pipe, elbow, valve, coil, MCB…),
+  so her cards aren't blank. A `picture` column in the sheet overrides it.
 - Empty shelf or box no longer shows or says "undefined": the card shows "—" and the voice skips it.
 - Tests: `tests/shoplist.test.js`.
 

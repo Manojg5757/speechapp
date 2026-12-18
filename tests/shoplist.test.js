@@ -38,7 +38,7 @@ describe("shop product list import", () => {
 
   it("keeps every column", () => {
     const pipe = docs()[0].doc, v = pipe.variants[3];
-    expect(pipe).toMatchObject({ cat: "plumbing", subcat: "PVC Pipe", ta: ["பைப்"] });
+    expect(pipe).toMatchObject({ cat: "plumbing", subcat: "PVC Pipe", ta: ["பைப்"], img: "pipe" }); // a drawing when the sheet has no picture
     expect(pipe.aliases).toContain("pipe");
     expect(v).toMatchObject({ label: "1.5 inch (50mm) 6 kg", price: 280, minPrice: 220, shelf: 3, openingQty: 5, sku: "P4",
       brand: "Finolex", popularity: "High", priceSource: "web", spec: "50mm 6 kg/cm2, 6 m length", unit: "length (6 m)" });

@@ -114,6 +114,14 @@ export function sheetToProducts(text) {
 */
 const TAMIL = /[\u0B80-\u0BFF]/;
 // a number and a unit, after canon(): "1.5 inch", "50 mm", "16 a", "2.5 sqmm"
+// A built-in drawing (src/icons.js) for items with no picture, so no card is left blank
+const DRAW = [
+  [/insulation tape|teflon/i, "tape"], [/bulb/i, "bulb"], [/batten|tube ?light/i, "tubelight"], [/ceiling rose/i, "rose"],
+  [/rawl plug|wall plug/i, "plug"], [/coupler|end cap|thread adapter|reducer/i, "pipe"], [/sprinkler/i, "shower"], [/hose|drip|lateral/i, "hose"], [/foot valve|ball valve|non return|valve/i, "valve"],
+  [/elbow|bend/i, "elbow"], [/\btee\b/i, "tee"], [/solvent|cement/i, "tube"], [/wire|cable/i, "coil"], [/mcb|rccb|changeover|main switch/i, "mcb"],
+  [/distribution board|switch board|metal box|junction box/i, "board"], [/socket/i, "socket"], [/switch|regulator|plate/i, "switch"], [/pipe/i, "pipe"],
+];
+const drawingFor = (...texts) => { for (const t of texts) for (const [re, d] of DRAW) if (re.test(t)) return d; return undefined; };
 const SIZE = /\d+(?:\.\d+)? (?:inch|mm|sqmm|ml|l|w|a|kg|m|ft)\b/g;
 function commonStart(names) {
   let p = names[0];
@@ -126,7 +134,7 @@ function commonStart(names) {
 function shopListToProducts(h, rows) {
   const col = name => h.indexOf(name);
   const at = Object.fromEntries(["id", "name", "local_names", "category", "subcategory", "brand", "variant", "unit", "price_min", "price_max",
-    "shelf", "stock_qty", "customer_answer", "aliases", "popularity", "price_source", "product"].map(k => [k, col(k)]));
+    "shelf", "stock_qty", "customer_answer", "aliases", "popularity", "price_source", "product", "picture"].map(k => [k, col(k)]));
   const get = (r, k) => (at[k] >= 0 ? (r[at[k]] || "").trim() : "");
   const items = rows.filter(r => get(r, "name")).map(r => ({ r, name: get(r, "name") }));
 
@@ -190,7 +198,9 @@ function shopListToProducts(h, rows) {
       if (!x.ta) x.ta = []; if (!x.a) x.a = []; if (x.v === undefined) x.v = "";
       return x;
     });
-    const p = { n: name, ta: [...new Set(ta)], a: [...new Set(a)], c: catOf(get(r0, "category") || "hardware") };
+    const p = { n: name, ta: [...new Set(ta)], a: [...new Set(a)], c: catOf(get(r0, "category") || "hardware"),
+      img: get(r0, "picture") || drawingFor(name, get(r0, "subcategory")) };
+    if (!p.img) delete p.img;
     if (get(r0, "subcategory")) p.sub = get(r0, "subcategory");
     if (v.length === 1 && !v[0].v) { const { v: _, ta: __, a: extra, ...x } = v[0]; return { ...x, ...p, a: [...new Set([...p.a, ...extra])] }; }
     return { ...p, v };
