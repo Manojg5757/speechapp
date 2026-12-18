@@ -39,15 +39,11 @@
     </div>
   </header>
 
-  <form class="signin" id="signin" hidden autocomplete="on">
-    <p class="signin-t">வணக்கம்! ஒரு தடவை மட்டும் உள்நுழையுங்கள்.<br><small>Sign in once. The phone remembers it.</small></p>
-    <label class="field"><span>மின்னஞ்சல் · Email</span>
-      <input id="siEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
-    <label class="field"><span>கடவுச்சொல் · Password</span>
-      <input id="siPass" type="password" autocomplete="current-password" required></label>
-    <button class="signin-btn" id="signinBtn" type="submit">உள்நுழை · Sign in</button>
+  <section class="signin" id="signin" hidden>
+    <p class="signin-t">வணக்கம்! · Welcome!</p>
     <p class="signin-msg" id="signinMsg" role="status"></p>
-  </form>
+    <p class="signin-t" id="phoneCodeRow" hidden><small>ஃபோன் குறியீடு · Phone code</small><br><b id="phoneCode"></b></p>
+  </section>
 
   <section id="best"></section>
   <h2 id="moreTitle">மற்றவை · Other matches</h2>

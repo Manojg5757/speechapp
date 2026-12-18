@@ -4,7 +4,7 @@ import {
   collection, doc, onSnapshot, setDoc, getDoc, serverTimestamp, connectFirestoreEmulator,
 } from "firebase/firestore";
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut as fbSignOut, connectAuthEmulator,
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signInAnonymously, signOut as fbSignOut, connectAuthEmulator,
 } from "firebase/auth";
 
 /*
@@ -51,8 +51,9 @@ if (hasFirebase) {
 }
 export { db, auth };
 
-// ---- Sign-in: email + password, typed once on each phone. The phone remembers it.
-// Accounts are made by the owner in the Firebase console (Authentication → Users).
+// ---- Sign-in. The shop phones never see a login screen: each phone signs in quietly
+// with its own anonymous id, and the owner approves that phone once in admin.html
+// (settings/shop.phones). admin.html still uses the owner's email + password.
 let user = null;
 export const currentUser = () => user;
 
@@ -72,6 +73,24 @@ export async function signIn(email, password) {
   }
 }
 export const signOut = () => auth && fbSignOut(auth);
+
+// No screen, no typing. Returns "" when signed in, or "offline".
+export async function signInQuietly() {
+  try { await signInAnonymously(auth); return ""; }
+  catch (e) {
+    if (e.code !== "auth/network-request-failed") log("warn", "quiet sign-in: " + e.code);
+    return "offline";
+  }
+}
+
+// Ask the owner to approve this phone: writes phones/{uid} once (the rules allow only
+// create, so a second call is refused and that's fine).
+export async function askToJoin(name) {
+  const u = auth && auth.currentUser;
+  if (!u) return;
+  try { await setDoc(doc(db, "phones", u.uid), { name: String(name).slice(0, 40), at: serverTimestamp() }); }
+  catch (e) { /* already asked, or offline: the request goes when it can */ }
+}
 
 // ---- Shop settings (adminEmail, allowedEmails…). Null when this account isn't allowed.
 export async function getShop() {

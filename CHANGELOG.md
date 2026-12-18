@@ -9,7 +9,11 @@
 - Items with no picture get a built-in drawing from their name or subcategory (pipe, elbow, valve, coil, MCB…),
   so her cards aren't blank. A `picture` column in the sheet overrides it.
 - Empty shelf or box no longer shows or says "undefined": the card shows "—" and the voice skips it.
-- Tests: `tests/shoplist.test.js`.
+- No login screen on the shop phones. Each phone signs in quietly (Firebase anonymous sign-in)
+  and asks once; the owner approves it in admin.html → **Phones**. Unapproved ids still can't
+  read or write anything. admin.html keeps the owner's email + password. Needs the new
+  `firestore.rules` published and **Anonymous** sign-in turned on (SETUP.md).
+- Tests: `tests/shoplist.test.js`, `tests/phone.test.js`, new cases in `tests/rules.test.js`.
 
 ## Phase 1: Voice bill, plus the credit book (2026-11-15)
 
