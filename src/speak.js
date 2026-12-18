@@ -5,14 +5,16 @@ import { canon, isNum } from "./search.js";
   in the shop. Edit freely — e.g. change அம்மா / Amma to அப்பா / Appa.
   "ta" is used when the phone has a Tamil voice, "en" otherwise.
 */
+const has = x => x !== undefined && x !== null && x !== "";
 const LINES = {
   ta: {
     greet: "வணக்கம் அம்மா! உங்களுக்கு என்ன உதவி வேணும்?",
-    found: (item, v) => `அம்மா, ${item} இருக்கு. அலமாரி ${v.s}, பெட்டி ${v.b}. விலை ${v.p} ரூபாய்.`,
+    // shelf, box or price can be empty in the sheet: then that part is left out
+    found: (item, v) => `அம்மா, ${item} இருக்கு. ${has(v.s) ? `அலமாரி ${v.s}${has(v.b) ? `, பெட்டி ${v.b}` : ""}. ` : has(v.b) ? `பெட்டி ${v.b}. ` : ""}${has(v.p) ? `விலை ${v.p} ரூபாய்.` : ""}`.trim(),
     missing: m => `அம்மா, ${m} இல்லையே. `,
     options: (name, n, call) => `${call ? "அம்மா, " : ""}${name} ${n} வகையில இருக்கு. `,
-    sameShelf: s => `எல்லாமே அலமாரி ${s}. `,
-    option: (lab, v, showShelf) => `${lab}, ${showShelf ? `அலமாரி ${v.s}, ` : ""}பெட்டி ${v.b}, ${v.p} ரூபாய்.`,
+    sameShelf: s => (has(s) ? `எல்லாமே அலமாரி ${s}. ` : ""),
+    option: (lab, v, showShelf) => `${lab}, ${showShelf && has(v.s) ? `அலமாரி ${v.s}, ` : ""}${has(v.b) ? `பெட்டி ${v.b}, ` : ""}${has(v.p) ? `${v.p} ரூபாய்` : ""}`.replace(/, $/, "") + ".",
     more: n => ` இன்னும் ${n} வகை இருக்கு.`,
     pick: " எது வேணும்னு சொல்லுங்க.",
     notFound: q => `அம்மா, ${q} நம்ம கடையில இல்லையே. வேற பேர்ல சொல்லிப் பாருங்க.`,
@@ -36,11 +38,11 @@ const LINES = {
   },
   en: {
     greet: "Vanakkam amma! Ungalukku enna udhavi venum?",
-    found: (item, v) => `Amma, ${item} is here. Shelf ${v.s}, box ${v.b}. Price ${v.p} rupees.`,
+    found: (item, v) => `Amma, ${item} is here. ${has(v.s) ? `Shelf ${v.s}${has(v.b) ? `, box ${v.b}` : ""}. ` : has(v.b) ? `Box ${v.b}. ` : ""}${has(v.p) ? `Price ${v.p} rupees.` : ""}`.trim(),
     missing: m => `Amma, sorry, no ${m}. `,
     options: (name, n, call) => `${call ? "Amma, " : ""}${name} comes in ${n} types. `,
-    sameShelf: s => `All on shelf ${s}. `,
-    option: (lab, v, showShelf) => `${lab}, ${showShelf ? `shelf ${v.s}, ` : ""}box ${v.b}, ${v.p} rupees.`,
+    sameShelf: s => (has(s) ? `All on shelf ${s}. ` : ""),
+    option: (lab, v, showShelf) => `${lab}, ${showShelf && has(v.s) ? `shelf ${v.s}, ` : ""}${has(v.b) ? `box ${v.b}, ` : ""}${has(v.p) ? `${v.p} rupees` : ""}`.replace(/, $/, "") + ".",
     more: n => ` And ${n} more.`,
     pick: " Tell me which one you want.",
     notFound: q => `Amma, I couldn't find ${q}. Try another name.`,

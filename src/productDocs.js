@@ -5,17 +5,23 @@ import { parseCSV } from "./sheet.js";
   Products in two shapes:
 
   "short" shape, used by products.js, the CSV import and search.js:
-    { n, ta, a, c, img, s, b, p, u, v: [{ v, ta, a, s, b, p, u, img, color }] }
+    { n, ta, a, c, sub, img, s, b, p, u, v: [{ v, ta, a, s, b, p, u, img, color, mp, sku, brand, note, pop, src, spec, qty }] }
 
   Firestore shape (PLAN.md §5), one doc per product in products/{id}:
-    { name, ta[], aliases[], cat, img, sellCount, updatedAt,
-      variants: [{ id, label, ta[], aliases[], shelf, box, price, unit, img?, color? }] }
+    { name, ta[], aliases[], cat, subcat?, img, sellCount, updatedAt,
+      variants: [{ id, label, ta[], aliases[], shelf, box, price, unit, img?, color?,
+                   minPrice?, sku?, brand?, note?, popularity?, priceSource?, spec?, openingQty? }] }
+  The fields with ? are optional details from the shop's product sheet. The finder
+  doesn't need them, but they are kept so the sheet can be exported again in full.
 
   Ids come from the English name and the size, so importing the same CSV again
   updates the same docs (and later, the same stock entries) instead of making new ones.
 */
 
 const list = x => (x == null ? [] : Array.isArray(x) ? x : [x]);
+// optional details: short name → Firestore field → CSV column
+const MORE = [["mp", "minPrice", "Min price"], ["sku", "sku", "SKU"], ["brand", "brand", "Brand"], ["note", "note", "Customer answer"],
+  ["pop", "popularity", "Popularity"], ["src", "priceSource", "Price source"], ["spec", "spec", "Spec"], ["qty", "openingQty", "Stock qty"]];
 const uniq = a => [...new Set(a.filter(Boolean))];
 const hash = s => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
@@ -34,7 +40,7 @@ function clean(o) {
 export function toDoc(p) {
   const names = list(p.n), name = names[0];
   const id = productId(name), used = new Set();
-  const vs = p.v && p.v.length ? p.v : [{}];
+  const vs = p.v && p.v.length ? p.v : [{ img: p.img, ...Object.fromEntries(MORE.map(([k]) => [k, p[k]])) }];
   const variants = vs.map(v => {
     let vid = `${id}--${variantKey(v.v)}`;
     for (let k = 2; used.has(vid); k++) vid = `${id}--${variantKey(v.v)}-${k}`;
@@ -42,32 +48,36 @@ export function toDoc(p) {
     return clean({
       id: vid, label: v.v || "", ta: list(v.ta), aliases: list(v.a),
       shelf: v.s ?? p.s, box: v.b ?? p.b, price: v.p ?? p.p, unit: v.u ?? p.u,
-      img: v.img, color: v.color,
+      img: v.img === p.img && !(p.v && p.v.length) ? undefined : v.img, color: v.color,
+      ...Object.fromEntries(MORE.map(([k, f]) => [f, v[k]]))
     });
   });
   // keep the empty label and lists so every variant has the same fields
   variants.forEach(v => { v.label ??= ""; v.ta ??= []; v.aliases ??= []; });
   return {
     id,
-    doc: clean({ name, ta: list(p.ta), aliases: uniq([...names.slice(1), ...list(p.a)]), cat: p.c || "hardware", img: p.img, variants }),
+    doc: clean({ name, ta: list(p.ta), aliases: uniq([...names.slice(1), ...list(p.a)]), cat: p.c || "hardware", subcat: p.sub, img: p.img, variants }),
   };
 }
 
 export function fromDoc(d) {
   const vs = d.variants || [];
   const base = { id: d.id, n: d.name, ta: d.ta || [], a: d.aliases || [], c: d.cat || "hardware", img: d.img || "", sellCount: d.sellCount || 0 };
+  if (d.subcat) base.sub = d.subcat;
+  const more = v => { const o = {}; for (const [k, f] of MORE) if (v[f] !== undefined) o[k] = v[f]; return o; };
   if (vs.length <= 1 && !(vs[0] && vs[0].label)) {
     const v = vs[0] || {};
-    return { ...base, s: v.shelf, b: v.box, p: v.price, u: v.unit, img: v.img || base.img, vid: v.id };
+    return { ...base, s: v.shelf, b: v.box, p: v.price, u: v.unit, img: v.img || base.img, vid: v.id, ...more(v) };
   }
   return {
     ...base,
-    v: vs.map(v => ({ id: v.id, v: v.label, ta: v.ta || [], a: v.aliases || [], s: v.shelf, b: v.box, p: v.price, u: v.unit, img: v.img, color: v.color })),
+    v: vs.map(v => ({ id: v.id, v: v.label, ta: v.ta || [], a: v.aliases || [], s: v.shelf, b: v.box, p: v.price, u: v.unit, img: v.img, color: v.color, ...more(v) })),
   };
 }
 
 // ---- CSV export, in the same columns the import reads (sheet-template/)
-const HEAD = ["Product", "Tamil name", "Other names", "Category", "Size / type", "Size Tamil", "Size other names", "Shelf", "Box", "Price", "Unit", "Picture", "Colour"];
+const HEAD = ["Product", "Tamil name", "Other names", "Category", "Size / type", "Size Tamil", "Size other names", "Shelf", "Box", "Price", "Unit", "Picture", "Colour",
+  "Subcategory", ...MORE.map(m => m[2])];
 const cell = x => { const s = x == null ? "" : String(x); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const joinL = a => (a || []).join(", ");
 
@@ -77,6 +87,7 @@ export function docsToCSV(docs) {
     (d.variants || [{}]).forEach((v, i) => rows.push([
       d.name, i ? "" : joinL(d.ta), i ? "" : joinL(d.aliases), d.cat, v.label, joinL(v.ta), joinL(v.aliases),
       v.shelf, v.box, v.price, v.unit, i ? (v.img && v.img !== d.img ? v.img : "") : v.img || d.img, v.color,
+      i ? "" : d.subcat, ...MORE.map(([, f]) => v[f]),
     ]));
   }
   return "﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n") + "\r\n";

@@ -1,5 +1,14 @@
 # Changelog
 
+## Import the shop's product list (2026-12-18, branch `sheet-import-shop-list`)
+
+- The admin CSV import reads the shop's own product list sheet (one row per item) as well as
+  the template. Sizes of one item are grouped into one product, so "pipe 1 inch" or
+  "elbow 75" picks the size. Every column is kept in Firestore and in Export CSV
+  (min price, SKU, brand, customer answer, popularity, price source, spec, subcategory, stock qty).
+- Empty shelf or box no longer shows or says "undefined": the card shows "—" and the voice skips it.
+- Tests: `tests/shoplist.test.js`.
+
 ## Phase 1: Voice bill, plus the credit book (2026-11-15)
 
 - **Speech understanding** (`src/nlu/`, rules only, runs on the phone): Tamil, Tamil-in-English
