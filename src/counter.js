@@ -7,6 +7,7 @@ import { line, sayAmount, sayLabel, speak, hasTamilVoice } from "./speak.js";
 import { productImage } from "./icons.js";
 import { keyOf, sameItem, sizeIn } from "./search.js";
 import { countAsked, nameOnly } from "./learn.js";
+import { addPage, syncPages } from "./pages.js";
 
 /*
   The counter: voice → bill, payment, credit book, Undo.
@@ -24,7 +25,10 @@ let bill = loadBill(), awaiting = null, pending = null, last = null, undoTimer =
 const typedPrices = new Map(); // prices given at the counter today, for things with none in the list
 const UNIT = { kg: "கிலோ", m: "மீட்டர்", ft: "அடி" };
 // pending = waiting for her to tap a size; the tray shrinks so the sizes are visible
-const setPending = p => { pending = p; document.body.classList.toggle("choosing", !!p); };
+const setPending = p => { pending = p; document.body.classList.toggle("choosing", !!p); if (p) openBill(false); };
+// The bill is one line above the mic; tapping it opens the whole list as a page
+const billOpen = () => document.body.classList.contains("bill-open");
+const openBill = on => { document.body.classList.toggle("bill-open", on); syncPages(); };
 let customers = [], shop = {}, hooks = {}, namePurpose = null;
 const inBill = () => bill.items.length > 0;
 
@@ -41,13 +45,14 @@ export function initCounter(h) {
   $("trayClear").onclick = () => {
     const before = bill.items;
     setItems([]);
-    action("பில் அழிச்சாச்சு · Bill cleared", () => setItems(before));
+    action("பில் அழிச்சாச்சு", () => setItems(before));
   };
+  $("trayOpen").onclick = () => openBill(!billOpen());
+  $("trayBack").onclick = () => openBill(false);
   $("trayDone").onclick = () => closeBillFlow();
   document.querySelectorAll("[data-pay]").forEach(b => (b.onclick = () => finish(b.dataset.pay)));
   $("upiPaid").onclick = () => completeSale("upi");
   $("sheetBack").onclick = () => closeSheet();
-  $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) closeSheet(); });
   $("undoBtn").onclick = () => undo();
   $("nameInput").addEventListener("input", () => renderNames($("nameInput").value));
   $("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); pickTypedName(); } });
@@ -65,6 +70,8 @@ export function initCounter(h) {
   });
   $("padMic").onclick = () => hooks.listen && hooks.listen();
   $("nameOk").onclick = () => { const n = $("nameInput").value.trim(); if (n) chosen(addCustomer(n)); };
+  addPage(billOpen, () => openBill(false));
+  addPage(() => !$("sheet").hidden, closeSheet);
   renderTray();
 }
 
@@ -167,7 +174,7 @@ function addItems(items, unknown = []) {
       const l = lang(), no = unknown.length ? " " + line(l, "notInList", unknown.join(", ")) : "";
       speak(line(l, "added", what, totalOf(bill.items)) + no, l === "ta");
     }
-    action(`சேர்த்தது · Added ${lines.map(l => `${l.qty}${l.unit ? " " + l.unit : "×"} ${l.name} ${l.label}`).join(", ")}`, () => {
+    action(`✓ சேர்த்தாச்சு: ${lines.map(l => `${l.qty}${l.unit ? " " + UNIT[l.unit] : ""} ${l.ta || l.name} ${l.label}`).join(", ")}`, () => {
       let cur = bill.items;
       for (const l of lines) { const x = cur.find(i => i.variantId === l.variantId); if (x) cur = setQty(cur, l.variantId, x.qty - l.qty); }
       setItems(cur);
@@ -188,7 +195,7 @@ let padThen = null;
 function openPad(q, then, purpose) {
   openSheet("padPanel");
   awaiting = purpose; padThen = then;
-  $("padQ").textContent = q; $("padUnit").textContent = purpose === "price" ? "₹" : "";
+  $("padQ").innerHTML = q; $("padUnit").textContent = purpose === "price" ? "₹" : "";
   showPad("");
 }
 function showPad(n) { $("padShow").dataset.n = n; $("padShow").textContent = n || "0"; }
@@ -199,7 +206,7 @@ function padDone(n) {
 function askPrice(l, then) {
   if (!l) return;
   const per = l.unit ? ` · 1 ${UNIT[l.unit]}` : "";
-  openPad(`${l.ta || l.name} ${l.label}${per} — விலை எவ்வளவு? · What price?`, n => {
+  openPad(`${esc(l.ta || l.name)} ${esc(l.label)}${per}<br>விலை எவ்வளவு?<small>What is the price?</small>`, n => {
     typedPrices.set(l.variantId, n);
     setItems(setPrice(bill.items, l.variantId, n));
     feedback();
@@ -220,16 +227,16 @@ function stockOut(items) {
   const back = ranOut(items.map(x => rowOf(x.it, x.vi)));
   const what = items.map(x => whatOf(x.it, x.vi)).join(", ");
   feedback(); say("ranOut", what);
-  action(`வாங்கணும் · To order: ${what}`, back);
+  action(`வாங்கணும்: ${what}`, back);
 }
 function arrived(items, done = []) {
   const [x, ...rest] = items;
   if (!x) {
     const back = stockCame(done.map(d => rowOf(d.it, d.vi, d.qty))), what = done.map(d => whatOf(d.it, d.vi, d.qty)).join(", ");
-    feedback(); say("came", what); action(`வந்தது · Came: ${what}`, back); return;
+    feedback(); say("came", what); action(`வந்துச்சு: ${what}`, back); return;
   }
   const next = y => arrived([y, ...rest], done);
-  if (!x.saidQty) { openPad(`${x.it.ta || x.it.name} — எவ்வளவு வந்தது? · How many came?`, n => next({ ...x, qty: n, saidQty: true }), "price"); say("howMany", nameOf(x.it)); return; }
+  if (!x.saidQty) { openPad(`${esc(x.it.ta || x.it.name)}<br>எவ்வளவு வந்துச்சு?<small>How many came?</small>`, n => next({ ...x, qty: n, saidQty: true }), "price"); say("howMany", nameOf(x.it)); return; }
   if (x.it.multi && x.vi == null) {
     setPending({ it: x.it, then: vi => next({ ...x, vi }) });
     hooks.showItem && hooks.showItem(x.it, null); say("whichSize", nameOf(x.it)); return;
@@ -247,11 +254,14 @@ function renderTray() {
   const items = bill.items, total = totalOf(items);
   $("tray").hidden = !items.length;
   document.body.classList.toggle("has-bill", items.length > 0);
+  if (!items.length && billOpen()) openBill(false);
+  $("trayCount").innerHTML = `பில்: ${items.length} பொருள்<small>See the bill</small>`;
   $("trayItems").innerHTML = items.map(x => `<li>
     ${productImage(x.img, "thumb", x.color) || `<span class="thumb"></span>`}
-    <span class="ti-name">${esc(x.ta || x.name)}${x.label ? ` · ${esc(x.label)}` : ""}<small>${esc(x.name)} · ${x.unitPrice > 0 && !x.noPrice ? rupee(x.unitPrice) : `<button class="ti-price" data-price="${esc(x.variantId)}">${x.unitPrice > 0 ? rupee(x.unitPrice) + " ✎" : "விலை? · Price?"}</button>`}${x.unit ? ` / ${UNIT[x.unit]}` : ""}</small></span>
-    <span class="ti-qty"><button data-step="-1" data-id="${esc(x.variantId)}" aria-label="One less">−</button><b>${x.qty}${x.unit ? `<small>${UNIT[x.unit]}</small>` : ""}</b><button data-step="1" data-id="${esc(x.variantId)}" aria-label="One more">+</button></span>
-    <span class="ti-amt">${rupee(x.amount)}</span></li>`).join("");
+    <span class="ti-name">${esc(x.ta || x.name)}${x.label ? ` · ${esc(x.label)}` : ""}<small>${esc(x.name)}</small></span>
+    <b class="ti-amt">${rupee(x.amount)}</b>
+    <span class="ti-rate">${x.unitPrice > 0 && !x.noPrice ? rupee(x.unitPrice) : `<button class="ti-price" data-price="${esc(x.variantId)}">${x.unitPrice > 0 ? rupee(x.unitPrice) + " ✎" : "விலை?<small>Price?</small>"}</button>`}${x.unit ? ` / ${UNIT[x.unit]}` : ""}</span>
+    <span class="ti-qty"><button data-step="-1" data-id="${esc(x.variantId)}" aria-label="One less">−</button><b>${x.qty}${x.unit ? `<small>${UNIT[x.unit]}</small>` : ""}</b><button data-step="1" data-id="${esc(x.variantId)}" aria-label="One more">+</button></span></li>`).join("");
   $("trayTotal").textContent = rupee(total);
   $("trayItems").scrollTop = 1e6;
 }
@@ -281,10 +291,10 @@ function finish(mode) {
     const url = `upi://pay?pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.upiName || shop.shopName || "Shop")}&am=${total}&cu=INR`;
     const q = qrcode(0, "M"); q.addData(url); q.make();
     $("qr").innerHTML = `<img alt="UPI QR" src="${q.createDataURL(8, 2)}">`;
-    $("upiNote").textContent = "ஸ்கேன் செய்ய சொல்லுங்கள் · Ask them to scan";
+    $("upiNote").textContent = "இதை ஸ்கேன் பண்ண சொல்லுங்க · Ask them to scan this";
   } else {
     $("qr").innerHTML = "";
-    $("upiNote").textContent = "கடை QR அட்டையை காட்டுங்கள் · Show the shop's QR card";
+    $("upiNote").textContent = "கடை QR அட்டையை காட்டுங்க · Show the shop's QR card";
   }
   speak(lang() === "ta" ? `${total} ரூபாய் யூபிஐ. பணம் வந்ததும் அழுத்துங்க.` : `${total} rupees by UPI. Tap when it's paid.`, lang() === "ta");
 }
@@ -359,7 +369,7 @@ function renderNames(q) {
     `<button data-cid="${esc(c.id)}">${esc(c.nameTa || c.name)}<small>${c.nameTa && c.nameTa !== c.name ? esc(c.name) + " · " : ""}பாக்கி ${rupee(c.balance || 0)}</small></button>`).join("");
   const exact = q && list.some(c => [c.name, c.nameTa].filter(Boolean).some(n => n.toLowerCase() === q.toLowerCase()));
   $("nameOk").hidden = !q || exact;
-  $("nameOkText").textContent = q ? `புது பெயர்: ${q} · New name` : "";
+  $("nameOkText").textContent = q ? `${q} (புது பெயர் · New name)` : "";
 }
 
 function openChoice(c, amount) {
@@ -373,10 +383,10 @@ function openChoice(c, amount) {
 
 // ---- Sheets
 function openSheet(id) {
-  $("sheet").hidden = false;
+  $("sheet").hidden = false; document.body.classList.add("sheet-open"); openBill(false);
   for (const p of ["payPanel", "upiPanel", "namePanel", "choicePanel", "padPanel"]) $(p).hidden = p !== id;
 }
-function closeSheet() { $("sheet").hidden = true; awaiting = null; namePurpose = null; padThen = null; }
+function closeSheet() { $("sheet").hidden = true; document.body.classList.remove("sheet-open"); syncPages(); awaiting = null; namePurpose = null; padThen = null; }
 
 // ---- Undo: one tap (or "தப்பு") takes back the last action
 export function action(label, undoFn) {

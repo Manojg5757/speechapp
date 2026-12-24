@@ -1,27 +1,27 @@
-/* Camera finder: one button beside the mic, a full-screen view, 3 picture cards. */
-.cam-btn{flex:none;min-width:76px;min-height:60px;font:inherit;font-size:15px;font-weight:800;border:2px solid var(--ink);border-radius:14px;background:var(--surface);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px 10px;line-height:1.15}
-.cam-btn svg{width:28px;height:28px}
-.cam{position:fixed;inset:0;z-index:50;background:#0c1216;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+/* Camera finder: one button beside the mic, a full-screen view, 3 picture cards. Back at the top left, as everywhere. */
+.cam-btn{border:2px solid var(--ink);background:var(--surface);color:var(--ink)}
+.cam-btn svg{flex:none;width:28px;height:28px}
+.cam{position:fixed;inset:0;z-index:50;background:#101A1E;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 .cam[hidden],.cam [hidden]{display:none}
 body.cam-open{overflow:hidden}
-.cam-top{display:flex;align-items:center;gap:12px;padding:10px 12px}
-.cam-top p{flex:1;margin:0;font-size:20px;font-weight:700;line-height:1.3}
-.cam-x{flex:none;width:56px;height:56px;border:0;border-radius:14px;background:rgb(255 255 255/.16);color:#fff;font-size:24px;font-weight:800;cursor:pointer}
+.cam-top{display:flex;align-items:center;gap:12px;padding:8px 14px}
+.cam-top p{flex:1;margin:0;font-size:17px;font-weight:700;line-height:1.25}
+.cam-x{order:-1;flex:none;min-width:88px;min-height:56px;border:0;border-radius:16px;background:#fff;color:var(--ink);font-size:0;font-weight:800}
+.cam-x::before{content:"← பின்";font-size:20px}
 .cam-live{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 .cam-live video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
-.cam-frame{position:absolute;left:50%;top:calc(50% - 60px);transform:translate(-50%,-50%);width:min(74vw,56vh);aspect-ratio:1;border:4px solid var(--tag);border-radius:24px;pointer-events:none}
-.cam-shot{flex:none;margin:12px 16px 16px;min-height:84px;border:0;border-radius:20px;background:var(--tag);color:var(--tag-ink);font:inherit;font-size:26px;font-weight:800;cursor:pointer}
-.cam-shot small,.cam-acts small{font-size:16px;font-weight:600}
-.cam-found{flex:1;min-height:0;overflow:auto;padding:0 12px 16px;display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;margin:0 auto}
-.cam-pic{align-self:center;width:112px;height:112px;border-radius:16px;object-fit:cover;border:3px solid var(--tag)}
+.cam-frame{position:absolute;left:50%;top:calc(50% - 50px);transform:translate(-50%,-50%);width:min(74vw,56vh);aspect-ratio:1;border:4px solid var(--tag);border-radius:24px;pointer-events:none}
+.cam-shot{flex:none;margin:12px 14px 16px;min-height:68px;border:0;border-radius:18px;background:var(--tag);color:var(--tag-ink);font-size:23px;font-weight:800;line-height:1.15}
+.cam-shot small,.cam-acts small{font-size:16px;color:inherit}
+.cam-found{flex:1;min-height:0;overflow:auto;padding:0 14px 16px;display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;margin:0 auto}
+.cam-pic{align-self:center;width:104px;height:104px;border-radius:16px;object-fit:cover;border:3px solid var(--tag)}
 .cam-cards{display:flex;flex-direction:column;gap:10px}
-.cam-card{font:inherit;text-align:left;display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto auto;column-gap:14px;align-content:center;min-height:116px;padding:8px;border:0;border-radius:18px;background:var(--surface);color:var(--ink);cursor:pointer}
-.cam-card .pic{grid-row:1/3;width:100px;height:100px}
-.cam-card b{align-self:end;font-size:24px;line-height:1.2}
-.cam-card small{align-self:start;font-size:16px;font-weight:600;color:var(--muted)}
+.cam-card{text-align:left;display:grid;grid-template-columns:96px 1fr;grid-template-rows:auto auto;column-gap:14px;align-content:center;min-height:108px;padding:6px;border:0;border-radius:18px;background:var(--surface);color:var(--ink)}
+.cam-card .pic{grid-row:1/3;width:96px;height:96px}
+.cam-card b{align-self:end;font-size:23px;line-height:1.2}
+.cam-card small{align-self:start;font-size:16px}
 .cam-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.cam-acts button{font:inherit;font-size:18px;font-weight:800;min-height:68px;border:2px solid #fff;border-radius:16px;background:transparent;color:#fff;cursor:pointer;line-height:1.2}
+.cam-acts button{font-size:18px;font-weight:800;min-height:64px;padding:6px 10px;border:2px solid #fff;border-radius:16px;background:transparent;color:#fff;line-height:1.2}
 .cam-acts .name{background:var(--tag);color:var(--tag-ink);border-color:var(--tag);grid-column:1/-1}
 /* "Yes, this is it": teaches the app the word or the photo that led here */
-.teach{font:inherit;font-size:20px;font-weight:800;min-height:64px;width:calc(100% - 32px);margin:12px 16px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);cursor:pointer;line-height:1.25}
-.teach small{display:block;font-size:15px;font-weight:600;opacity:.85}
+.teach{min-height:64px;padding:8px 14px;border:0;border-radius:16px;background:var(--ink);color:#fff;font-size:20px;font-weight:800;line-height:1.2}
