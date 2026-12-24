@@ -30,7 +30,9 @@ export const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__
 
 let db = null, auth = null;
 if (hasFirebase) {
-  const app = initializeApp(config);
+  // admin.html keeps its own sign-in, so an open shop tab can't replace it with a guest login
+  const isAdmin = typeof location !== "undefined" && /\/admin(\.html)?$/.test(location.pathname);
+  const app = isAdmin ? initializeApp(config, "admin") : initializeApp(config);
   try {
     db = initializeFirestore(app, {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),

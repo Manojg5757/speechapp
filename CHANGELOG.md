@@ -1,5 +1,10 @@
 # Changelog
 
+## Admin login fix (2026-12-24)
+
+- Admin keeps its own sign-in, separate from the shop app's guest login, so an open shop tab
+  can't sign the owner out of admin.html.
+
 ## Camera finder, learning, and easier selling (2026-12-24, branch `camera-finder`)
 
 - **Camera** ("இது என்ன?"): photograph a part, tap the matching picture. Runs on the phone, free, offline

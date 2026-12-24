@@ -47,7 +47,7 @@ if (!hasFirebase) {
   onUser(async u => {
     $("who").textContent = u ? u.email : "";
     $("out").hidden = !u; $("in").hidden = !!u;
-    if (!u) { $("gate").hidden = false; $("app").hidden = true; $("gateMsg").textContent = "Sign in with the owner's email and password."; return; }
+    if (!u) { $("setup").hidden = true; $("gate").hidden = false; $("app").hidden = true; $("gateMsg").textContent = "Sign in with the owner's email and password."; return; }
     const shop = await getShop();
     $("setup").hidden = true;
     if (!shop) {
