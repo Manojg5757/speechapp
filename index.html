@@ -3,87 +3,105 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F2B233">
+<meta name="theme-color" content="#F3F6F4">
 <title>கடை உதவி · Kadai</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <!-- Until the app's styles load: blank page in the app's background colour (no flash of a giant icon) -->
-<style>body{visibility:hidden;margin:0;background:#EEF1F2}@media (prefers-color-scheme:dark){body{background:#0F171C}}</style>
+<style>body{visibility:hidden;margin:0;background:#F3F6F4}</style>
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Catamaran:wght@400;600;800&display=swap">
 </head>
 <body>
+<!-- Drawings used more than once -->
+<svg style="display:none">
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5m6-7-7 7 7 7"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5.5 12h.01M18.5 12h.01" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 7h2v2h-2zM13 7h1.500M13 9.500h1.500M9.5 12h1.500M13 12h1.500M11 18.500h2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6M5 18h14"/></symbol>
+</svg>
 
 <div class="wrap">
+  <!-- Home shows the title; a product's page shows Back in the same place -->
   <header>
-    <div class="brand">
-      <h1>பொருள் எங்கே? <small>Shelf Finder</small> <i class="net-dot" id="netDot" aria-hidden="true"></i></h1>
-      <span class="tools"><button class="speak-toggle" id="lang" aria-label="Voice language">தமிழ்</button>
-      <button class="speak-toggle" id="speakToggle" aria-pressed="true">சத்தம்: ON</button></span>
-    </div>
-    <div class="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="பொருள் பெயர் சொல்லுங்கள்…" aria-label="Product name">
-      <button id="clear" aria-label="Clear">✕</button>
-    </div>
-    <div class="microw">
-      <button class="mic" id="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micText">அழுத்தி பேசுங்கள் · Speak</span></button>
-      <button class="cam-btn" id="camBtn" aria-label="Find with the camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg><span>இது என்ன?</span></button>
-    </div>
-    <p class="hint" id="hint">பெரிய பட்டனை அழுத்தி பொருள் பெயரும் அளவும் சொல்லுங்கள் — e.g. “solvent 50 ml”, “எல்போ முக்கால் இஞ்ச்”.</p>
-    <div class="chips" id="chips">
-      <button class="chip" data-cat="all" aria-pressed="true">எல்லாம் · All</button>
-      <button class="chip" data-cat="plumbing" aria-pressed="false">பிளம்பிங் · Plumbing</button>
-      <button class="chip" data-cat="electrical" aria-pressed="false">எலக்ட்ரிக்கல் · Electrical</button>
-      <button class="chip" data-cat="hardware" aria-pressed="false">ஹார்டுவேர் · Hardware</button>
-    </div>
+    <button class="back" id="homeBtn"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>பின்<small>Back</small></span></button>
+    <h1>பொருள் எங்கே?<small>Find an item <i class="net-dot" id="netDot" aria-hidden="true"></i></small></h1>
+    <span class="tools"><button class="tool" id="lang" aria-label="Voice language">தமிழ்</button>
+    <button class="tool" id="speakToggle" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/><path class="off" d="m17 9 5 6m0-6-5 6"/></svg></button></span>
   </header>
 
   <section class="signin" id="signin" hidden>
     <p class="signin-t">வணக்கம்! · Welcome!</p>
     <p class="signin-msg" id="signinMsg" role="status"></p>
-    <p class="signin-t" id="phoneCodeRow" hidden><small>ஃபோன் குறியீடு · Phone code</small><br><b id="phoneCode"></b></p>
+    <p class="signin-code" id="phoneCodeRow" hidden><small>இந்த ஃபோனின் எண் · Code of this phone</small><b id="phoneCode"></b></p>
   </section>
 
+  <nav class="chips" id="chips" aria-label="Kinds of items">
+    <button class="chip" data-cat="all" aria-pressed="true"><i><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" aria-hidden="true"><path d="M10 10h18v18H10zM36 10h18v18H36zM10 36h18v18H10zM36 36h18v18H36z"/></svg></i>எல்லாம்<small>All</small></button>
+    <button class="chip" data-cat="plumbing" aria-pressed="false" style="--cat:var(--plumb)"><i data-ic="tap"></i>தண்ணி<small>Plumbing</small></button>
+    <button class="chip" data-cat="electrical" aria-pressed="false" style="--cat:var(--elec)"><i data-ic="bulb"></i>கரண்ட்<small>Electrical</small></button>
+    <button class="chip" data-cat="hardware" aria-pressed="false" style="--cat:var(--hw)"><i data-ic="nails"></i>ஆணி<small>Hardware</small></button>
+  </nav>
+
+  <!-- Typing is the last resort: small, and only on the home page -->
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="எழுதித் தேட · Type" aria-label="Product name">
+    <button id="clear" aria-label="Clear">✕</button>
+  </div>
+
   <section id="best"></section>
-  <h2 id="moreTitle">மற்றவை · Other matches</h2>
+  <h2 id="moreTitle">மற்றவை · Others</h2>
   <ul class="list" id="list"></ul>
+
   <p class="note" id="listNote"></p>
   <details class="credits"><summary>Photo credits</summary><ul id="credits"></ul></details>
 </div>
 
-<!-- Counter: the bill being made, how it is paid, credit names, Undo -->
-<section class="tray" id="tray" hidden aria-label="Bill">
-  <div class="tray-head"><b>பில் · Bill</b><button class="tray-clear" id="trayClear">அழி · Clear</button></div>
-  <ul class="tray-items" id="trayItems"></ul>
-  <div class="tray-foot">
-    <div class="tray-total"><span>மொத்தம் · Total</span><b id="trayTotal">₹0</b></div>
-    <button class="tray-done" id="trayDone">முடி · Done</button>
+<!-- Always at the bottom, under the thumb: the bill so far, then Speak and Photo -->
+<div class="dock" id="dock">
+  <section class="tray" id="tray" hidden aria-label="Bill">
+    <div class="tray-head"><button class="back" id="trayBack"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>பின்<small>Back</small></span></button>
+      <button class="tray-clear" id="trayClear">எல்லாம் அழி<small>Clear all</small></button></div>
+    <ul class="tray-items" id="trayItems"></ul>
+    <div class="tray-foot">
+      <button class="tray-total" id="trayOpen"><b id="trayTotal">₹0</b><span id="trayCount"></span></button>
+      <button class="tray-done" id="trayDone">பணம் வாங்க<small>Take payment</small></button>
+    </div>
+  </section>
+  <p class="hint" id="hint" role="status">தொட்டு, பொருள் பெயர் சொல்லுங்க<small>Tap, then say what you need.</small></p>
+  <div class="microw">
+    <button class="mic" id="mic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span id="micText">பேசுங்க<small>Speak</small></span></button>
+    <button class="cam-btn" id="camBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg><span>போட்டோ<small>Photo</small></span></button>
   </div>
-</section>
+</div>
 
+<!-- One question at a time, each on a full page with Back at the top left -->
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-box" role="dialog" aria-modal="true">
+    <button class="back" id="sheetBack"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>பின்<small>Back</small></span></button>
     <div id="payPanel" hidden>
       <p class="sheet-total"><span>மொத்தம் · Total</span><b id="payTotal">₹0</b></p>
+      <p class="sheet-q">எப்படி தர்றாங்க?<small>How are they paying?</small></p>
       <div class="pay-btns">
-        <button class="pay cash" data-pay="cash">பணம்<small>Cash</small></button>
-        <button class="pay upi" data-pay="upi">UPI<small>GPay / PhonePe</small></button>
-        <button class="pay credit" data-pay="credit">கடன்<small>Credit</small></button>
+        <button class="pay cash" data-pay="cash"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg><span>பணம்<small>Cash</small></span></button>
+        <button class="pay upi" data-pay="upi"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span>ஜிபே<small>UPI, GPay, PhonePe</small></span></button>
+        <button class="pay credit" data-pay="credit"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span>கடன்<small>Credit</small></span></button>
       </div>
     </div>
     <div id="upiPanel" hidden>
-      <p class="sheet-total"><span>UPI</span><b id="upiTotal">₹0</b></p>
+      <p class="sheet-total"><span>ஜிபே · UPI</span><b id="upiTotal">₹0</b></p>
       <div class="qr" id="qr"></div>
       <p class="sheet-note" id="upiNote"></p>
-      <button class="big-ok" id="upiPaid">பணம் வந்தது · Paid</button>
+      <button class="big-ok" id="upiPaid">✓ பணம் வந்துடுச்சு<small>Money received</small></button>
     </div>
     <div id="namePanel" hidden>
-      <p class="sheet-q" id="nameQ">யார் பெயர்ல கடன்? · Whose credit?</p>
+      <p class="sheet-q" id="nameQ">யார் பெயர்ல கடன்?<small>Whose credit?</small></p>
       <div class="name-row">
         <input id="nameInput" autocomplete="off" placeholder="பெயர் · Name">
-        <button class="name-mic" id="nameMic" aria-label="Say the name">🎤</button>
+        <button class="name-mic" id="nameMic" aria-label="Say the name"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
       </div>
       <div class="name-chips" id="nameChips"></div>
       <button class="big-ok" id="nameOk" hidden>✓ <span id="nameOkText"></span></button>
@@ -91,8 +109,8 @@
     <div id="choicePanel" hidden>
       <p class="sheet-q" id="choiceQ"></p>
       <div class="pay-btns two">
-        <button class="pay credit" id="choiceCredit">கடன்<small>Credit</small></button>
-        <button class="pay cash" id="choicePayment">வரவு<small>Payment</small></button>
+        <button class="pay credit" id="choiceCredit"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span>கடன்<small>Credit</small></span></button>
+        <button class="pay cash" id="choicePayment"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg><span>வரவு<small>Payment</small></span></button>
       </div>
     </div>
     <div id="padPanel" hidden>
@@ -104,9 +122,8 @@
         <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
         <button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok" aria-label="OK">✓</button>
       </div>
-      <button class="pad-mic" id="padMic">🎤 சொல்றேன் · Say it</button>
+      <button class="pad-mic" id="padMic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>சொல்லுங்க<small>Say it</small></span></button>
     </div>
-    <button class="sheet-back" id="sheetBack">← பின் · Back</button>
   </div>
 </div>
 
@@ -129,7 +146,7 @@
   <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
 </section>
 
-<div class="undo" id="undoBar" hidden><span id="undoText"></span><button id="undoBtn">தவறு · Undo</button></div>
+<div class="undo" id="undoBar" hidden><span id="undoText"></span><button id="undoBtn">தவறு<small>Undo</small></button></div>
 
 <script type="module" src="/src/main.js"></script>
 </body>

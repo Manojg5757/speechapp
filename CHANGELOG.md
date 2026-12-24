@@ -1,5 +1,17 @@
 # Changelog
 
+## New look for the shop app (2026-12-24)
+
+- For someone who has never used a phone: talk or tap a picture. Typing is a small box on the home page only.
+- Speak and Photo are smaller and always at the bottom, under the thumb. While it listens, Speak fills the row
+  (before, the camera button ran off the screen).
+- Home is pictures with a Tamil name and price. An item's page goes top to bottom: what it is, which size, price
+  and shelf, "Add to bill".
+- Back is always at the top left, and the phone's own Back button does the same (`src/pages.js`).
+- The bill is one line above Speak; tapping it opens the whole bill. Payment, credit name and price each fill the
+  page, with nothing showing behind.
+- One meaning per colour: yellow = speak, green = go on, white = look or go back, red = take back. Always a light page.
+
 ## Admin login fix (2026-12-24)
 
 - Admin keeps its own sign-in, separate from the shop app's guest login, so an open shop tab
