@@ -1,5 +1,22 @@
 # Changelog
 
+## Camera finder, learning, and easier selling (2026-12-24, branch `camera-finder`)
+
+- **Camera** ("இது என்ன?"): photograph a part, tap the matching picture. Runs on the phone, free, offline
+  after the first use (about 11 MB, once). It starts as a rough guess and learns from every tap. Reads barcodes too.
+- **Learning**: local names, sizes, qualities and brands people ask for. ★ marks the size asked for most.
+  Admin → What the app has learned (with Forget).
+- **Inch and mm are one size**, from the pairs in the sheet's own PVC pipe rows: "2 inch elbow" = 63 mm. Reducers too.
+- "Foot valve" / "அடி வால்வு" is a valve, not a length.
+- Something we don't stock is no longer shown as another item: "not in our list, noted". Tapping the right item teaches the word.
+- **Stock by voice**: "டேப் தீர்ந்துடுச்சு" → to-order list; "20 பைப் வந்துச்சு" → stock up. Both have Undo.
+- **Prices**: a missing price is asked once (voice or big keys); no bill closes with a ₹0 line. Admin → Prices to confirm.
+- **Metre, foot, kilo**: "அரை கிலோ ஆணி", "10 metre wire". Coils have a coil price and a metre price
+  (new sheet column `metre_price`; "Metre price" in the template).
+- **Advice**: the stored customer answer is shown and spoken, with at most two matching items to add.
+- Admin: Asked for (weekly), To order, Prices to confirm.
+- No change to `firestore.rules`. Tests: `tests/vision.test.js`, `tests/shop-day.test.js`.
+
 ## Import the shop's product list (2026-12-18, branch `sheet-import-shop-list`)
 
 - The admin CSV import reads the shop's own product list sheet (one row per item) as well as

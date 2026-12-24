@@ -41,7 +41,7 @@
 - **No LLMs or paid AI APIs.** All language understanding is rule-based code that runs on the phone.
 - **No paid services.** Running cost stays ₹0 on free tiers only (Firebase Spark, so **no Cloud Functions**; scheduled jobs run on GitHub Actions cron).
 - No always-on listening, no GST e-invoicing, and no user roles beyond the owner and his mother.
-- Don't build the "Later" items in PLAN.md (supplier dues, WhatsApp order lists, photo matching).
+- Don't build the "Later" items in PLAN.md (supplier dues, WhatsApp order lists). Photo matching is built: `src/camera.js`, `src/vision/`, `src/learn.js`.
 - Don't start the next phase without the owner's go-ahead.
 - **Never commit secrets.** `.env` holds the Firebase config, and the repo is public. Emails live in Firestore `settings/shop`, not in code. Never set `VITE_FB_EMULATOR` on Render.
 - Don't break the existing voice product finder.

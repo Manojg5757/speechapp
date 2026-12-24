@@ -18,6 +18,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans
 .bad{color:var(--bad)}
 .logs{padding-left:20px;font-size:14px}
 .logs li{margin:8px 0;overflow-wrap:anywhere}
+.logs input{font:inherit;width:90px;min-height:44px;padding:4px 8px;border:1px solid var(--line);border-radius:8px}
 .logs pre{white-space:pre-wrap;font-size:12px;color:var(--muted);margin:4px 0}
 code{font-size:.9em}
 [hidden]{display:none!important}

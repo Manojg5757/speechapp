@@ -52,6 +52,15 @@ body.has-bill .wrap{padding-bottom:calc(45vh + 24px)}
 .name-chips button{font:inherit;font-size:19px;font-weight:700;min-height:56px;padding:6px 16px;border:2px solid var(--ink);border-radius:16px;background:var(--surface);color:var(--ink);cursor:pointer;text-align:left}
 .name-chips small{display:block;font-size:13px;font-weight:600;color:var(--muted)}
 
+/* Big number keys: a missing price, or how many came */
+.pad-show{margin:4px 0;text-align:center;font-size:56px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{font:inherit;font-size:30px;font-weight:800;min-height:64px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);cursor:pointer}
+.pad .ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.pad-mic{width:100%;margin-top:8px;font:inherit;font-size:20px;font-weight:800;min-height:60px;border:0;border-radius:14px;background:var(--tag);color:var(--tag-ink);cursor:pointer}
+.ti-price{font:inherit;font-size:15px;font-weight:800;min-height:40px;padding:4px 12px;border:2px solid var(--credit);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}
+.ti-qty b small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+
 /* Undo: 8 seconds after every action */
 .undo{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:40;width:min(528px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgb(0 0 0/.3)}
 .undo[hidden]{display:none}

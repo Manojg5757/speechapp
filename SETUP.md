@@ -77,3 +77,8 @@ phone, it shows a new code: approve it, and **Remove** the old one.
 - `npm run dev`: without `.env` the app uses the sample products in `src/products.js`.
 - `npm test`: unit tests.
 - `npm run test:rules`: security-rules tests in the Firestore emulator (needs Java 21+).
+
+## Camera (once per phone)
+
+Open "இது என்ன?" once on wifi and tap Allow. It downloads about 11 MB, then works offline.
+Teach it: photograph an item, tap its picture. One or two photos of each common item are enough to start.

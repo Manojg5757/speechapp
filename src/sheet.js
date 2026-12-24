@@ -14,9 +14,9 @@ const COLS = {
   // extra details, kept with each size so nothing in the sheet is lost (optional)
   mp: ["min price", "minimum price"], sku: ["sku", "code"], brand: ["brand"], note: ["note", "customer answer"],
   pop: ["popularity"], src: ["price source"], spec: ["spec", "details"], qty: ["stock qty", "opening stock"],
-  sub: ["subcategory", "sub category"],
+  sub: ["subcategory", "sub category"], lp: ["metre price", "price per metre", "loose price"],
 };
-const EXTRA = ["mp", "sku", "brand", "note", "pop", "src", "spec", "qty"];
+const EXTRA = ["mp", "sku", "brand", "note", "pop", "src", "spec", "qty", "lp"];
 const CAT = {
   plumbing: "plumbing", பிளம்பிங்: "plumbing", electrical: "electrical", எலக்ட்ரிக்கல்: "electrical",
   hardware: "hardware", ஹார்டுவேர்: "hardware", tools: "hardware",
@@ -80,7 +80,7 @@ export function sheetToProducts(text) {
       s: num(get(r, "s")), b: num(get(r, "b")), p: num(get(r, "p")), u: get(r, "u") || undefined,
       img: img || undefined, color: get(r, "color") || undefined,
     };
-    for (const k of EXTRA) { const x = k === "mp" || k === "qty" ? num(get(r, k)) : get(r, k); if (x !== "" && x !== undefined) v[k] = x; }
+    for (const k of EXTRA) { const x = k === "mp" || k === "qty" || k === "lp" ? num(get(r, k)) : get(r, k); if (x !== "" && x !== undefined) v[k] = x; }
     if (!p.img && img) p.img = img;
     p.v.push(v);
   }
@@ -134,7 +134,7 @@ function commonStart(names) {
 function shopListToProducts(h, rows) {
   const col = name => h.indexOf(name);
   const at = Object.fromEntries(["id", "name", "local_names", "category", "subcategory", "brand", "variant", "unit", "price_min", "price_max",
-    "shelf", "stock_qty", "customer_answer", "aliases", "popularity", "price_source", "product", "picture"].map(k => [k, col(k)]));
+    "shelf", "stock_qty", "customer_answer", "aliases", "popularity", "price_source", "product", "picture", "metre_price"].map(k => [k, col(k)]));
   const get = (r, k) => (at[k] >= 0 ? (r[at[k]] || "").trim() : "");
   const items = rows.filter(r => get(r, "name")).map(r => ({ r, name: get(r, "name") }));
 
@@ -192,7 +192,7 @@ function shopListToProducts(h, rows) {
         v: label, ta: [], a: [...new Set(say)].filter(z => canon(z) !== canon(label)),
         s: num(get(r, "shelf")), p: num(get(r, "price_max")) ?? num(get(r, "price_min")), u: get(r, "unit") || undefined,
         mp: num(get(r, "price_min")), sku: get(r, "id"), brand: get(r, "brand"), note: get(r, "customer_answer"),
-        pop: get(r, "popularity"), src: get(r, "price_source"), spec, qty: num(get(r, "stock_qty")),
+        pop: get(r, "popularity"), src: get(r, "price_source"), spec, qty: num(get(r, "stock_qty")), lp: num(get(r, "metre_price")),
       };
       for (const k of Object.keys(x)) if (x[k] === "" || x[k] === undefined) delete x[k];
       if (!x.ta) x.ta = []; if (!x.a) x.a = []; if (x.v === undefined) x.v = "";

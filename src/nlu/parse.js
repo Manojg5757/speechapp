@@ -1,5 +1,7 @@
-import { canon, isNum, search, sim, UNITS } from "../search.js";
+import { canon, isNum, search, sim, stripSize, UNITS } from "../search.js";
 import { soundKey } from "./translit.js";
+import { splitQuality } from "./quality.js";
+import { amountsIn, convert, r2 } from "../measure.js";
 
 /*
   parse(alternatives, ctx) → what she meant. Pure: no DOM, no Firestore (PLAN.md §6).
@@ -17,6 +19,10 @@ import { soundKey } from "./translit.js";
     creditOrPayment { … }                     "முருகன் 250" — ask with two buttons
     addToBill   { items: [{ it, vi, qty, s, alts }] }   "ரெண்டு அரை இஞ்ச் எல்போ, ஒரு டேப்"
     find        { items: [one] }              "எல்போ"
+    outOfStock  { items }                     "டேப் தீர்ந்துடுச்சு", "tape is finished"
+    arrival     { items }                     "20 பைப் வந்துச்சு", "20 pipes came"
+    price       { price }                     answer to "விலை எவ்வளவு?"
+  An item: { it, vi, qty, saidQty, loose, s, safe, said, missing, want: ["good"], extra: ["…"], alts }
     none                                      nothing understood (→ misses)
 */
 export const ACT = 0.8, ASK = 0.5; // ≥ ACT: do it; ASK..ACT: show cards to tap; < ASK: "புரியலை"
@@ -25,9 +31,11 @@ export const ACT = 0.8, ASK = 0.5; // ≥ ACT: do it; ASK..ACT: show cards to ta
 const K = {
   undo: ["தவறு*", "தப்பு*", "வேண்டாம்", "வேணாம்", "cancel", "undo", "thappu", "thavaru", "vendam", "venam"],
   closeBill: ["அவ்வளவுதான்", "அவ்வளவு தான்", "அவ்ளோதான்", "அவ்ளோ தான்", "அவ்வளவு", "போதும்", "பில் முடி*", "முடிச்சிடு*", "பில் போடு",
-    "மொத்தம்*", "total", "bill podu", "avvalavu*", "avlo*", "pothum", "mudi", "motham", "mottham", "that's all", "thats all"],
+    "மொத்தம்*", "total", "bill podu", "avvalavu*", "avlo*", "pothum", "mudi", "motham", "mottham", "close bill", "bill close", "close the bill", "that's all", "thats all"],
   credit: ["கடன்*", "கடனா*", "kadan*", "credit", "பாக்கி எழுது*", "baaki ezhuthu", "எழுது*", "ezhuthu*"],
   payment: ["குடுத்த*", "கொடுத்த*", "கட்டின*", "கட்டிட்ட*", "கட்டிட்டா*", "வரவு", "ஜமா", "kuduth*", "koduth*", "kattin*", "kattit*", "paid", "varavu", "jama"],
+  out: ["தீர்ந்த*", "தீந்த*", "தீர்ந்து*", "முடிஞ்ச*", "முடிஞ்சு*", "முடிந்த*", "காலி*", "இல்ல", "இல்லை", "out of stock", "finished", "over", "empty", "theernth*", "theendh*", "mudinj*", "kaali*", "illa", "illai"], // not "இல்லையா?": that's a question
+  came: ["ஸ்டாக் வந்த*", "வந்துச்சு*", "வந்துடுச்சு*", "வந்தது*", "வந்தாச்சு*", "வந்திருக்கு*", "வந்துருக்கு*", "வந்திச்சு*", "came", "arrived", "received", "vanth*", "vandh*", "vanduch*"],
   balance: ["எவ்வளவு", "எவ்ளோ", "எவ்வளோ", "evlo", "evvalavu", "balance", "பாக்கி", "baaki", "bakki"],
 };
 const PAY = {
@@ -38,7 +46,7 @@ const PAY = {
 // Words that carry no meaning here
 export const NOISE = new Set(["சரி", "அம்மா", "ஓகே", "ok", "okay", "sari", "amma", "ரூபாய்", "ரூபா", "rupees", "rupee", "rs", "ரூ",
   "போடு", "podu", "குடு", "kudu", "குடுங்க", "கொடுங்க", "kudunga", "தாங்க", "thaanga", "வேணும்", "venum", "add", "சேர்", "பில்", "bill",
-  "ஒரு", "the", "a", "and", "please", "இன்னொரு"]);
+  "ஒரு", "is", "are", "has", "have", "got", "we", "i", "need", "want", "வேண்டும்", "இருக்கா", "irukka", "the", "a", "and", "please", "இன்னொரு"]);
 const SPLIT = /\s*(?:,|\band\b|\bplus\b|அப்புறம்|appuram|aprom|apram|இன்னும்|innum|அதோட|மற்றும்)\s*/u;
 
 const words = t => String(t || "").toLowerCase().normalize("NFC").replace(/[^\p{L}\p{M}\p{N}.\s'-]/gu, " ").split(/\s+/).filter(Boolean);
@@ -88,10 +96,35 @@ const nameWords = (tokens, ...lists) => {
   return t.filter(w => !NOISE.has(w) && !isNum(canon(w)) && !/^\d/.test(w)).join(" ");
 };
 
+const COIL = /^(coils?|bundles?|காயில்|சுருள்|பண்டல்)$/;
+// Words said with the item that aren't its name or a size: maybe a quality we don't know yet
+function extraWords(q, it) {
+  const known = new Set(it.keys.flatMap(k => k.split(" ")));
+  return stripSize(q).split(" ").filter(w => [...w].length > 1 && !isNum(w) && !known.has(w) && !known.has(w.replace(/s$/, ""))
+    && ![...known].some(k => k.startsWith(w) || ([...k].length > 3 && sim(k, w) >= 0.7)));
+}
+
 // ---- one item: "ரெண்டு அரை இஞ்ச் எல்போ" → qty 2, PVC elbow ½"
 function item(seg) {
-  const tk = canon(seg, { keepQty: true }).split(" ").filter(w => w && !NOISE.has(w));
+  const q0 = splitQuality(seg), clear = t => canon(t, { keepQty: true }).split(" ").filter(w => w && !NOISE.has(w));
+  let tk = clear(q0.rest), want = q0.want;
+  if (!tk.some(w => !isNum(w))) { tk = clear(seg); want = []; } // "local" alone may be a name
   if (!tk.length) return null;
+  const noCoil = tk.filter(w => !COIL.test(w)), coil = noCoil.length < tk.length && noCoil.some(w => !isNum(w) && !UNITS.has(w));
+  if (coil) tk = noCoil;
+  const seen = (r, q) => ({ it: r.it, vi: r.vi, s: r.s, safe: r.safe, said: r.said, missing: r.missing, want, extra: extraWords(q, r.it) });
+
+  // Sold by the metre, foot or kilo: the number is how much. A coil can be cut: "10 metre wire"
+  for (const a of amountsIn(tk)) {
+    const q = a.rest.join(" "), rs = q ? search(q) : [], r = rs[0];
+    if (!r || !r.safe || r.s < 60) continue;
+    const v = r.it.vars[r.vi ?? 0];
+    if (r.it.vars.some(x => x.full.some(f => ` ${f} `.includes(` ${a.n} ${a.unit} `)))) continue; // it's one of the sizes ("6 kg" pipe)
+    const cut = v.by === "coil", n = convert(a.n, a.unit, cut ? "m" : v.by);
+    if (n == null || n <= 0) continue;
+    const whole = cut && v.len && n === v.len;
+    return { q, qty: whole ? 1 : Math.min(n, 9999), saidQty: true, loose: cut && !whole, ...seen(r, q), alts: rs.slice(1, 3) };
+  }
   const isInt = w => /^\d+$/.test(w);
   const unitAfter = i => UNITS.has(tk[i + 1]);
   let qty = null, rest = [...tk];
@@ -105,11 +138,11 @@ function item(seg) {
   }
   const q = rest.join(" ");
   const rs = search(q);
-  if (!rs.length) return { q, qty: qty || 1, saidQty: qty != null, it: null, s: 0, alts: [] };
+  if (!rs.length) return { q, qty: qty || 1, saidQty: qty != null, it: null, s: 0, safe: false, want, extra: [], alts: [] };
   const r = rs[0];
-  return { q, qty: Math.min(qty || 1, 999), saidQty: qty != null, it: r.it, vi: r.vi, s: r.s, missing: r.missing, alts: rs.slice(1, 3) };
+  return { q, qty: Math.min(qty || 1, 999), saidQty: qty != null, ...seen(r, q), alts: rs.slice(1, 3) };
 }
-const itemScore = x => (!x || !x.it ? 0 : x.s >= 85 ? 0.9 : x.s >= 60 ? 0.65 : 0.3);
+const itemScore = x => (!x || !x.it ? 0 : !x.safe ? 0.3 : x.s >= 85 ? 0.9 : x.s >= 60 ? 0.65 : 0.3);
 
 // "ரெண்டு எல்போ ஒரு டேப்" (no "and"): split before a number that sits between words
 function segments(text) {
@@ -145,6 +178,11 @@ export function parseOne(text, ctx = {}) {
     if (name) { const m = matchCustomer(name, ctx.customers); return { ...base, intent: "name", name, customer: m && m.c, score: m ? 0.9 : 0.85 }; }
   }
 
+  if (ctx.awaiting === "price" && !hit(tokens, K.undo)) {
+    const price = amountOf(text);
+    if (price) return { ...base, intent: "price", price, score: 0.95 };
+  }
+
   if (hit(tokens, K.undo)) return { ...base, intent: "undo", score: 0.95 };
 
   const pm = payModeOf(tokens);
@@ -171,6 +209,14 @@ export function parseOne(text, ctx = {}) {
     if (p.known) return { ...base, intent: "balance", ...p, score: 0.92 };
   }
   if (!ctx.inBill && hit(tokens, K.closeBill)) return { ...base, intent: "none", score: 0.2 }; // "மொத்தம்" with no bill open
+
+  // Stock: something ran out, or a delivery came
+  for (const [list, intent] of [[K.came, "arrival"], [K.out, "outOfStock"]]) {
+    if (!hit(tokens, list)) continue;
+    const items = segments(strip(tokens, [...list, "ஸ்டாக்", "stock"]).join(" ")).map(item).filter(Boolean), known = items.filter(x => x.it && x.safe && x.s >= 55);
+    if (known.length) return { ...base, intent, items: known, score: 0.9 };
+    if (items.length) return { ...base, intent: "none", score: 0.1, items };
+  }
 
   // Products
   const segs = segments(text);

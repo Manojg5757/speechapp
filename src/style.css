@@ -118,6 +118,15 @@ body{margin:0}
 .credits ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .credits a{color:inherit;overflow-wrap:anywhere}
 
+/* What to tell the customer, and what goes with it */
+.advice{margin:0;padding:12px 18px;border-top:1px solid var(--line);font-size:18px;line-height:1.4}
+.advice b,.goes>span{display:block;font-size:14px;font-weight:700;color:var(--muted)}
+.goes{padding:4px 14px 14px;display:grid;gap:8px}
+.goes button{font:inherit;font-size:18px;font-weight:800;min-height:60px;text-align:left;display:flex;align-items:center;gap:10px;padding:6px 12px;border:2px solid var(--ok);border-radius:14px;background:var(--surface);color:var(--ink);cursor:pointer}
+.goes .thumb{flex:none;width:44px;height:44px}
+.goes button>b{flex:1;min-width:0;line-height:1.2}
+.goes small{display:block;font-size:14px;font-weight:600;color:var(--muted)}
+
 /* Offline dot: green online, grey offline */
 .net-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--ok);vertical-align:middle;margin-left:4px}
 .net-dot.off{background:var(--line)}

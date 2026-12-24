@@ -6,7 +6,7 @@ import { soundKey } from "./translit.js";
   Pure. "*" = any ending. Brand names come from the product sheet (setBrands).
 */
 const WANT = {
-  good: ["நல்ல*", "தரமான*", "ஒசத்தி*", "nalla*", "tharamana", "good", "best", "quality", "first quality", "premium"],
+  good: ["நல்ல*", "தரமான*", "ஒசத்தி*", "nalla*", "tharamana", "first quality", "good", "best", "quality", "premium"],
   cheap: ["மலிவ*", "விலை குறை*", "குறைஞ்ச விலை", "சீப்*", "cheap*", "low price", "malivu", "kammi vilai"],
   strong: ["கெட்டி*", "ஹெவி*", "ஸ்ட்ராங்*", "heavy", "strong", "thick", "ketti*"],
   isi: ["isi", "ஐஎஸ்ஐ"],

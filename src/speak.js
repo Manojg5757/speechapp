@@ -10,7 +10,7 @@ const LINES = {
   ta: {
     greet: "வணக்கம் அம்மா! உங்களுக்கு என்ன உதவி வேணும்?",
     // shelf, box or price can be empty in the sheet: then that part is left out
-    found: (item, v) => `அம்மா, ${item} இருக்கு. ${has(v.s) ? `அலமாரி ${v.s}${has(v.b) ? `, பெட்டி ${v.b}` : ""}. ` : has(v.b) ? `பெட்டி ${v.b}. ` : ""}${has(v.p) ? `விலை ${v.p} ரூபாய்.` : ""}`.trim(),
+    found: (item, v) => `அம்மா, ${item} இருக்கு. ${has(v.s) ? `அலமாரி ${v.s}${has(v.b) ? `, பெட்டி ${v.b}` : ""}. ` : has(v.b) ? `பெட்டி ${v.b}. ` : ""}${has(v.p) ? `விலை ${v.p} ரூபாய்.` : v.last ? `போன தடவை ${v.last.price} ரூபாய்க்கு வித்தோம்.` : "விலை இன்னும் போடல."}${has(v.lp) ? ` ஒரு மீட்டர் ${v.lp} ரூபாய்.` : ""}`.trim(),
     missing: m => `அம்மா, ${m} இல்லையே. `,
     options: (name, n, call) => `${call ? "அம்மா, " : ""}${name} ${n} வகையில இருக்கு. `,
     sameShelf: s => (has(s) ? `எல்லாமே அலமாரி ${s}. ` : ""),
@@ -35,12 +35,18 @@ const LINES = {
     nothingToUndo: "எடுக்க எதுவும் இல்ல அம்மா.",
     notUnderstood: "அம்மா, புரியலை. மறுபடி சொல்லுங்க.",
     emptyBill: "பில்லில் இன்னும் எதுவும் இல்ல அம்மா.",
+    notInList: q => `அம்மா, ${q} நம்மகிட்ட இல்ல. குறிச்சு வச்சுட்டேன்.`,
+    noted: "குறிச்சு வச்சுட்டேன். ",
+    needPrice: what => `${what} விலை இல்ல அம்மா. எவ்வளவு?`,
+    howMany: what => `${what} எவ்வளவு வந்துச்சு அம்மா?`,
+    ranOut: what => `சரி அம்மா. ${what} வாங்கணும்னு குறிச்சுட்டேன்.`,
+    came: what => `சரி அம்மா. ${what} வந்ததை குறிச்சுட்டேன்.`,
     whichOne: "இதுல எது அம்மா? படத்தை தொடுங்க.",
     sayItsName: "பெயர் சொல்லுங்க அம்மா, நான் தேடித் தரேன்.",
   },
   en: {
     greet: "Vanakkam amma! Ungalukku enna udhavi venum?",
-    found: (item, v) => `Amma, ${item} is here. ${has(v.s) ? `Shelf ${v.s}${has(v.b) ? `, box ${v.b}` : ""}. ` : has(v.b) ? `Box ${v.b}. ` : ""}${has(v.p) ? `Price ${v.p} rupees.` : ""}`.trim(),
+    found: (item, v) => `Amma, ${item} is here. ${has(v.s) ? `Shelf ${v.s}${has(v.b) ? `, box ${v.b}` : ""}. ` : has(v.b) ? `Box ${v.b}. ` : ""}${has(v.p) ? `Price ${v.p} rupees.` : v.last ? `Last sold at ${v.last.price} rupees.` : "No price set yet."}${has(v.lp) ? ` One metre is ${v.lp} rupees.` : ""}`.trim(),
     missing: m => `Amma, sorry, no ${m}. `,
     options: (name, n, call) => `${call ? "Amma, " : ""}${name} comes in ${n} types. `,
     sameShelf: s => (has(s) ? `All on shelf ${s}. ` : ""),
@@ -64,6 +70,12 @@ const LINES = {
     nothingToUndo: "Nothing to take back, Amma.",
     notUnderstood: "Amma, I didn't get that. Please say it again.",
     emptyBill: "The bill is empty, Amma.",
+    notInList: q => `Amma, we don't have ${q}. I've noted it.`,
+    noted: "I've noted it. ",
+    needPrice: what => `${what} has no price, Amma. How much is it?`,
+    howMany: what => `How many ${what} came, Amma?`,
+    ranOut: what => `OK Amma. I've noted that ${what} must be ordered.`,
+    came: what => `OK Amma. I've noted that ${what} came.`,
     whichOne: "Which of these is it, Amma? Tap the picture.",
     sayItsName: "Say its name, Amma, and I will find it.",
   },
@@ -124,12 +136,12 @@ export function speechText(r, picked, lang) {
 
   if (vi != null) {
     const v = it.vars[vi];
-    return L.found(v.label ? `${name} ${sayLabel(v.label, v.ta, lang)}` : name, v);
+    return L.found(v.label ? `${name} ${sayLabel((picked == null && r.said) || v.label, r.said && picked == null ? "" : v.ta, lang)}` : name, v); // in the measure she asked in
   }
 
   // No variant named: say what's missing, then read out every option
   const vs = it.vars, sameShelf = vs.every(v => v.s === vs[0].s), MAX = 5;
-  let t = r.missing ? L.missing(sayLabel(r.missing, "", lang)) : "";
+  let t = r.missing ? L.missing(sayLabel(r.missing, "", lang)) + (r.noted ? L.noted : "") : "";
   t += L.options(name, vs.length, !r.missing); // "அம்மா" once, at the start
   if (sameShelf) t += L.sameShelf(vs[0].s);
   t += vs.slice(0, MAX).map(v => L.option(sayLabel(v.label, v.ta, lang), v, !sameShelf)).join(" ");
@@ -162,6 +174,18 @@ export function speak(text, wantTamil, onstart) {
     ss.speak(u);
   } catch (e) {}
 }
+
+// Said after the main answer: the advice stored with a product, in the language it is written in
+export function speakNext(text) {
+  try {
+    const ss = window.speechSynthesis; if (!ss || !text) return;
+    const u = new SpeechSynthesisUtterance(text), v = pickVoice(ss.getVoices(), /[\u0B80-\u0BFF]/.test(text) ? /^ta/i : /en.IN/i);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = /[\u0B80-\u0BFF]/.test(text) ? "ta-IN" : "en-IN";
+    u.rate = 0.9; ss.speak(u);
+  } catch (e) {}
+}
+// "2.5" + "kg" → "இரண்டரை கிலோ" / "two and a half kg"
+export const sayAmount = (n, unit, lang) => (unit ? sayLabel(`${n} ${unit}`, "", lang) : String(n));
 
 // Voices load a moment after the page; wait for them (or give up after 1.5 s)
 export const voicesReady = () => new Promise(res => {

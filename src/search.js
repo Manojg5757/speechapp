@@ -1,5 +1,7 @@
 import { PRODUCTS } from "./products.js";
 import { NUMBER_WORDS, LATIN_FRACTIONS, combine } from "./nlu/numbers.js";
+import { setBrands } from "./nlu/quality.js";
+import { coilLength, soldBy } from "./measure.js";
 
 // ---- Text → canonical form, so typed text, voice text and the data all look alike.
 // '½"' / "half inch" / "1/2 inch" / "அரை இஞ்ச்"  →  "0.5 inch"
@@ -58,7 +60,9 @@ export function canon(s, opts = {}) {
       }
       i--; out.push(String(n)); continue;
     }
-    out.push(UNIT[tk[i]] || tk[i]);
+    // "foot" / "அடி" is a measure only after a number, and never in "foot valve": "one foot valve" is one valve
+    const word = (tk[i] === "foot" || tk[i] === "அடி") && (!isNum(out[out.length - 1] || "") || /^(valve|வால்வ)/.test(tk[i + 1] || ""));
+    out.push(word ? tk[i] : UNIT[tk[i]] || tk[i]);
   }
   // "1 and 0.5" / "1 0.5" → 1.5,  "1 point 5" → 1.5
   for (let i = 0; i < out.length - 1; i++) {
@@ -112,12 +116,57 @@ function nameScore(q, keys) {
   return best;
 }
 
+// Is the name really this product? The whole name, a word of it, or a long name with a slip
+// of the tongue. Two names that merely sound alike ("paint" / "plug point") are not.
+function isSafe(q, keys) {
+  return !!q && keys.some(k => k === q || (" " + k).includes(" " + q) || (" " + q + " ").includes(" " + k + " ")
+    || ([...k].length >= 6 && [...q].length >= 6 && sim(q, k) >= 0.78));
+}
+const singular = q => q.replace(/\b([a-z]{2,}[^s\s])s\b/g, "$1"); // "20 pipes"
+
+// ---- Pipe sizes: farm pipe is asked for in inches and its fittings are marked in mm.
+// The pairs come from the sheet's own PVC pipe rows: "PVC Agri Pipe 2 inch (63mm)".
+const sizesIn = c => [...c.matchAll(/(\d+(?:\.\d+)?) (mm|inch)\b/g)].map(m => ({ n: m[1], u: m[2] }));
+function pipePairs(products) {
+  const mm = new Map(), inch = new Map();
+  for (const p of products) {
+    const name = `${list(p.n)[0]} ${p.sub || ""}`;
+    if (!/\bpvc\b.*\bpipe\b/i.test(name)) continue;
+    for (const t of [list(p.n)[0], ...(p.v || []).map(v => v.v)]) {
+      const s = sizesIn(canon(t)), a = s.filter(x => x.u === "inch"), b = s.filter(x => x.u === "mm");
+      if (a.length === 1 && b.length === 1 && !mm.has(b[0].n) && !inch.has(a[0].n)) { mm.set(b[0].n, a[0].n); inch.set(a[0].n, b[0].n); }
+    }
+  }
+  return { mm, inch };
+}
+// "2.5 inch to 2 inch", "75x63" → "2.5 x 2 inch", "75 x 63"
+const joinX = c => c.replace(/(^| )(\d+(?:\.\d+)?)(?: (?:mm|inch))? (?:x|to|by|into|டு|டூ|பை) (?=\d)/g, "$1$2 x ");
+// Everything a size label can be called, in both measures: { keys, nums, has, eq }
+function bothSizes(label, pairs) {
+  const c = joinX(canon(label)), two = c.match(/(\d+(?:\.\d+)?) x (\d+(?:\.\d+)?) (mm|inch)\b/);
+  const other = { mm: "inch", inch: "mm" }, swap = (n, u) => pairs[u].get(n);
+  if (two) {
+    const [, a, b, u] = two, a2 = swap(a, u), b2 = swap(b, u), forms = (x, y, w) => [`${x} x ${y} ${w}`, `${x} x ${y}`, `${x} ${w} ${y} ${w}`];
+    const ok = a2 && b2;
+    return { keys: [...forms(a, b, u), ...(ok ? forms(a2, b2, other[u]) : [])], nums: [], eq: ok ? `${a2} x ${b2} ${other[u]}` : "",
+      has: [`${a} ${u}`, `${b} ${u}`, ...(ok ? [`${a2} ${other[u]}`, `${b2} ${other[u]}`] : [])], ends: true };
+  }
+  const s = sizesIn(c);
+  if (s.length !== 1) return { keys: [], nums: [], has: s.map(x => `${x.n} ${x.u}`), eq: "" };
+  const n = swap(s[0].n, s[0].u), u = other[s[0].u];
+  return { keys: n ? [`${n} ${u}`] : [], nums: n ? [n] : [], has: [`${s[0].n} ${s[0].u}`, ...(n ? [`${n} ${u}`] : [])], eq: n ? `${n} ${u}` : "" };
+}
+
 // ---- Index
 const list = x => (x == null ? [] : Array.isArray(x) ? x : [x]);
 const uniq = a => [...new Set(a.filter(Boolean))];
 export const hash = s => { let h = 5381; for (const ch of String(s)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 
-const build = (products, words = []) => products.map((p, i) => {
+const paid = n => (n > 0 ? n : undefined); // an empty price or 0 is "no price yet"
+const build = (products, words = []) => {
+ const pairs = pipePairs(products), none = { mm: new Map(), inch: new Map() };
+ setBrands(products.flatMap(p => [p.brand, ...(p.v || []).map(v => v.brand)]).filter(Boolean));
+ return products.map((p, i) => {
   const names = list(p.n), tas = list(p.ta);
   const taught = words.filter(w => w.targetId === (p.id || names[0])); // local names learned in the shop (learn.js)
   // "Rawl plug / gitti (pack)" counts as the full text and as each part, with or without the brackets
@@ -128,15 +177,22 @@ const build = (products, words = []) => products.map((p, i) => {
     const full = uniq([v.v, ...list(v.ta), ...list(v.a)].map(canon));
     // a number alone also picks the size: "elbow 1" → 1", "solvent 50" → 50 ml
     const nums = uniq(full.map(f => (f.match(/^(\d+(?:\.\d+)?) [a-z]+$/) || [])[1]));
-    return { id: v.id || p.vid || "", label: v.v || "", ta: list(v.ta)[0] || "", s: v.s ?? p.s, b: v.b ?? p.b, p: v.p ?? p.p, u: v.u ?? p.u,
-      img: v.img || p.img || "", color: v.color || "", full, nums };
+    const z = bothSizes(v.v || "", p.c === "plumbing" ? pairs : none), id = v.id || p.vid || "", u = v.u ?? p.u, by = soldBy(u), last = p.last || {};
+    return { id, label: v.v || "", ta: list(v.ta)[0] || "", s: v.s ?? p.s, b: v.b ?? p.b, p: paid(v.p ?? p.p), u,
+      img: v.img || p.img || "", color: v.color || "", full: uniq([...full, ...z.keys]), nums: uniq([...nums, ...z.nums]), has: z.has, eq: z.eq, ends: z.ends,
+      note: v.note || p.note || "", brand: v.brand || p.brand || "",
+      // how it's sold: by metre / foot / kilo, or a coil with a loose metre price
+      by, len: by === "coil" ? coilLength(v.v, names[0], v.spec || p.spec, u) : 0, lp: paid(v.lp ?? p.lp), last: last[id] || null, lastLoose: last[id + "~m"] || null };
   });
+  // a reducer has two sizes; one of them alone picks it only when no other reducer has it
+  vars.filter(v => v.ends).forEach(v => v.has.forEach(h => { if (vars.filter(x => x.has.includes(h)).length === 1) { v.full.push(h); v.nums.push(h.split(" ")[0]); } }));
   return {
     i, id: p.id || "", sub: p.sub || "", taught, sellCount: p.sellCount || 0, c: p.c, name: names[0], ta: tas[0] || "", names, tas, vars, img: p.img || "",
-    multi: vars.length > 1,
+    multi: vars.length > 1, own: ` ${canon(names[0])} ${canon(tas[0] || "")} `,
     keys: uniq(all.map(s => stripSize(canon(s)))),
   };
-});
+ });
+};
 
 // The product list in use: products.js for local dev, replaced by Firestore's list when it loads
 let source = PRODUCTS, words = [];
@@ -150,38 +206,55 @@ export const findItem = id => ITEMS.find(it => keyOf(it) === id) || null;
 
 function matchVariant(qc, it) {
   if (!it.vars[0].label) return null;
-  const pq = ` ${qc} `; let best = null;
+  const pq = ` ${joinX(qc)} `; let best = null;
   it.vars.forEach((v, vi) => {
     for (const k of v.full) if (pq.includes(` ${k} `) && (!best || best.w < 2 + k.length / 100)) best = { vi, k, w: 2 + k.length / 100 };
     for (const k of v.nums) if (pq.includes(` ${k} `) && (!best || best.w < 1 + k.length / 100)) best = { vi, k, w: 1 + k.length / 100 };
   });
-  return best;
+  if (best) return best;
+  const w = it.taught.find(t => t.variantId && pq.includes(` ${t.phrase} `)); // a name learned for one size
+  const vi = w ? it.vars.findIndex(v => v.id === w.variantId) : -1;
+  return vi >= 0 ? { vi, k: "", w: 1 } : null;
+}
+// Only a size, for an item already on the screen: "முக்கால்", "2 inch" → its place in it.vars, or null
+export function sizeIn(text, it) {
+  const c = canon(text), m = matchVariant(c, it);
+  return m && m.k && !stripSize(` ${joinX(c)} `.replace(` ${m.k} `, " ").trim()) ? m.vi : null;
 }
 
 /*
-  Returns matches, best first: { it, vi, s, missing }
+  Returns matches, best first: { it, vi, s, missing, safe, said }
+    safe     the name really is this product; false = only sounds a bit like it
+    said     the size as it was asked, when the label has it in the other measure ("2 inch" for 63mm)
     vi       index of the variant the query named, or null if it named none
     missing  a size the query asked for that this product doesn't have ("10 w")
 */
 export function search(query, cat = "all") {
-  const qc = canon(query);
-  if (!qc) return ITEMS.filter(it => cat === "all" || it.c === cat).map(it => ({ it, vi: it.multi ? null : 0, s: 0, missing: "" }));
-  const qn = stripSize(qc);
+  const qc = joinX(canon(query));
+  if (!qc) return ITEMS.filter(it => cat === "all" || it.c === cat).map(it => ({ it, vi: it.multi ? null : 0, s: 0, missing: "", safe: true }));
+  const qn = stripSize(qc), score = (q, keys) => { const one = singular(q); return Math.max(nameScore(q, keys), one !== q ? nameScore(one, keys) : 0); };
+  const safeFor = (q, keys) => isSafe(q, keys) || isSafe(singular(q), keys);
   const out = [];
   for (const it of ITEMS) {
     if (cat !== "all" && it.c !== cat) continue;
     const vm = matchVariant(qc, it);
-    let s = nameScore(qn, it.keys), missing = "";
+    let s = score(qn, it.keys), missing = "", rest = "";
     if (vm) {
-      const rest = stripSize(` ${qc} `.replace(` ${vm.k} `, " ").trim());
-      s = Math.max(s, nameScore(rest, it.keys));
+      rest = stripSize((vm.k ? ` ${qc} `.replace(` ${vm.k} `, " ") : qc).trim());
+      s = Math.max(s, score(rest, it.keys));
       s = rest ? s + 12 : 55; // only a size was said ("50 ml"): show everything that comes in it
     } else if (it.vars[0].label) {
       missing = sizeTokens(qc);
+      if (sizesIn(qc).some(z => it.vars.some(v => v.has.includes(`${z.n} ${z.u}`)))) missing = ""; // several have it: she picks
     }
-    if (s >= 38) out.push({ it, vi: vm ? vm.vi : it.multi ? null : 0, s, missing });
+    const said = vm && it.vars[vm.vi].eq && sizesIn(vm.k).length && !canon(it.vars[vm.vi].label).includes(vm.k) ? it.vars[vm.vi].eq : "";
+    if (s < 38) continue;
+    const safe = (vm && !rest) || safeFor(qn, it.keys) || (!!vm && safeFor(rest, it.keys));
+    out.push({ it, vi: vm ? vm.vi : it.multi ? null : 0, s, missing, safe, said });
   }
-  return out.sort((a, b) => b.s - a.s);
+  // the same score: first the one whose own name has the word ("bend" → Long Bend, not elbow's "L bend"), then the best seller
+  const word = ` ${singular(qn)} `, own = r => (r.it.keys.includes(word.trim()) ? 2 : 0) + (r.it.own.includes(word) ? 1 : 0);
+  return out.sort((a, b) => b.safe - a.safe || b.s - a.s || own(b) - own(a) || b.it.sellCount - a.it.sellCount);
 }
 
-export const topScore = q => (search(q)[0] || { s: -1 }).s;
+export const topScore = q => { const r = search(q)[0]; return r ? (r.safe ? r.s + 100 : r.s) : -1; };

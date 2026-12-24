@@ -563,6 +563,12 @@
       "intent": "credit",
       "customer": "c3",
       "amount": 500
-    }
+    },
+    { "say": "எல்போ தீர்ந்துடுச்சு", "intent": "outOfStock" },
+    { "say": "elbow is finished", "intent": "outOfStock" },
+    { "say": "20 எல்போ வந்துச்சு", "intent": "arrival" },
+    { "say": "close bill", "ctx": { "inBill": true }, "intent": "closeBill" },
+    { "say": "எல்போ இல்ல", "intent": "outOfStock" },
+    { "say": "எல்போ இல்லையா", "intent": "find" }
   ]
 }

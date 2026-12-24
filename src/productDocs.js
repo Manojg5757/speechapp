@@ -21,7 +21,8 @@ import { parseCSV } from "./sheet.js";
 const list = x => (x == null ? [] : Array.isArray(x) ? x : [x]);
 // optional details: short name → Firestore field → CSV column
 const MORE = [["mp", "minPrice", "Min price"], ["sku", "sku", "SKU"], ["brand", "brand", "Brand"], ["note", "note", "Customer answer"],
-  ["pop", "popularity", "Popularity"], ["src", "priceSource", "Price source"], ["spec", "spec", "Spec"], ["qty", "openingQty", "Stock qty"]];
+  ["pop", "popularity", "Popularity"], ["src", "priceSource", "Price source"], ["spec", "spec", "Spec"], ["qty", "openingQty", "Stock qty"],
+  ["lp", "loosePrice", "Metre price"]]; // a coil sold loose: price of one metre
 const uniq = a => [...new Set(a.filter(Boolean))];
 const hash = s => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
@@ -64,6 +65,7 @@ export function fromDoc(d) {
   const vs = d.variants || [];
   const base = { id: d.id, n: d.name, ta: d.ta || [], a: d.aliases || [], c: d.cat || "hardware", img: d.img || "", sellCount: d.sellCount || 0 };
   if (d.subcat) base.sub = d.subcat;
+  if (d.lastSold) base.last = d.lastSold; // { variantId: { price, at, ok } }: sold at, when the list had no price
   const more = v => { const o = {}; for (const [k, f] of MORE) if (v[f] !== undefined) o[k] = v[f]; return o; };
   if (vs.length <= 1 && !(vs[0] && vs[0].label)) {
     const v = vs[0] || {};
@@ -93,6 +95,31 @@ export function docsToCSV(docs) {
   return "﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
+// Prices typed at the counter and confirmed by the owner. If the sheet still has none, keep them.
+const priceField = key => (key.endsWith("~m") ? "loosePrice" : "price");
+export function confirmPrice(doc, key, price) {
+  const vid = key.replace(/~m$/, "");
+  return {
+    variants: (doc.variants || []).map(v => (v.id === vid ? { ...v, [priceField(key)]: price } : v)),
+    lastSold: { ...(doc.lastSold || {}), [key]: { ...((doc.lastSold || {})[key] || { at: 0 }), price, ok: true } },
+  };
+}
+export function keepConfirmed(newDocs, oldDocs) {
+  const old = new Map(oldDocs.map(d => [d.id, d.lastSold || {}]));
+  return newDocs.map(n => ({ ...n, doc: { ...n.doc, variants: n.doc.variants.map(v => {
+    const last = old.get(n.id) || {}, out = { ...v };
+    for (const key of [v.id, v.id + "~m"]) if (last[key] && last[key].ok && !(v[priceField(key)] > 0)) out[priceField(key)] = last[key].price;
+    return out;
+  }) } }));
+}
+// Prices waiting for the owner: [{ id, key, name, label, loose, price, at }], newest first
+export function pricesToConfirm(docs) {
+  return docs.flatMap(d => Object.entries(d.lastSold || {}).filter(([, x]) => x && !x.ok && x.price > 0).map(([key, x]) => {
+    const v = (d.variants || []).find(y => y.id === key.replace(/~m$/, "")) || {};
+    return { id: d.id, key, name: d.name, label: v.label || "", loose: key.endsWith("~m"), price: x.price, at: x.at };
+  })).sort((a, b) => b.at - a.at);
+}
+
 // Count what an import will change, before writing anything
 export function importPlan(newDocs, oldDocs) {
   const old = new Map(oldDocs.map(d => [d.id, d]));
@@ -100,7 +127,7 @@ export function importPlan(newDocs, oldDocs) {
   const sorted = v => Array.isArray(v) ? v.map(sorted)
     : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
   const same = (a, b) => JSON.stringify(sorted(strip(a))) === JSON.stringify(sorted(strip(b)));
-  const strip = d => { const { id, sellCount, updatedAt, ...r } = d || {}; return r; };
+  const strip = d => { const { id, sellCount, updatedAt, lastSold, ...r } = d || {}; return r; };
   const add = [], change = [], keep = [];
   for (const n of newDocs) {
     const o = old.get(n.id);

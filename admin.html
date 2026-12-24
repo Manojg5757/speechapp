@@ -75,6 +75,33 @@
     </section>
 
     <section class="card">
+      <h2>Asked for, not in the shop</h2>
+      <p class="muted">Customers asked for these and we didn't have them. Most asked first.</p>
+      <div class="row"><button id="askedOlder" class="btn ghost">← Week before</button><b id="askedWeek"></b><button id="askedNewer" class="btn ghost">Week after →</button></div>
+      <ol id="asked" class="logs"></ol>
+    </section>
+
+    <section class="card">
+      <h2>To order <span id="orderCount" class="muted"></span></h2>
+      <p class="muted">She said these ran out. They also clear when she says the stock came.</p>
+      <ol id="orders" class="logs"></ol>
+    </section>
+
+    <section class="card">
+      <h2>Prices to confirm <span id="priceCount" class="muted"></span></h2>
+      <p class="muted">These had no price, so she typed one while selling. Correct it if needed, then confirm.</p>
+      <ol id="prices" class="logs"></ol>
+    </section>
+
+    <section class="card">
+      <h2>What the app has learned</h2>
+      <p class="muted">Sizes, qualities and words people use for each item, and the names and photos she taught it.</p>
+      <button id="loadLearned" class="btn ghost">Show</button>
+      <h3>What people ask for</h3><ol id="wanted" class="logs"></ol>
+      <h3>Names, barcodes and photos taught</h3><ol id="taught" class="logs"></ol>
+    </section>
+
+    <section class="card">
       <h2>Not understood</h2>
       <p class="muted">What she said that the app didn't get, most frequent first. Add these words to the
         product's "Other names" in the sheet and import again.</p>

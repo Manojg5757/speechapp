@@ -273,7 +273,7 @@ then **stop for the owner to test on her phone**.
 - **Done when:** a phrase she corrected once is understood directly the next time.
 
 ### Later (don't build yet)
-Supplier dues book, WhatsApp order list → picking list, photo-based part matching.
+Supplier dues book, WhatsApp order list → picking list. (Photo-based part matching: built, Dec 2026.)
 
 ## 9. Testing
 
