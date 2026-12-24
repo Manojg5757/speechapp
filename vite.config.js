@@ -11,6 +11,7 @@ const version = `${pkg.version}+${new Date().toISOString().slice(0, 16).replace(
 // Taken from node_modules so it always matches the installed version.
 const ortVersion = JSON.parse(readFileSync("node_modules/onnxruntime-web/package.json", "utf8")).version;
 const ORT_FILE = `ort-${ortVersion}.bin`;
+const MODEL = "public/vision/" + readdirSync("public/vision").find(f => /^model-\d+\.bin$/.test(f));
 function visionRuntime() {
   const pack = () => gzipSync(readFileSync("node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm"), { level: 9 });
   let kept = null;
@@ -48,6 +49,7 @@ function serviceWorker() {
       const src = readFileSync("src/sw-template.js", "utf8")
         .replace("__CACHE__", JSON.stringify("kadai-" + hash.digest("hex").slice(0, 12)))
         .replace("__FILES__", JSON.stringify(["./", ...files]))
+        .replace("__VISION_FILES__", JSON.stringify(readdirSync(join(dist, "vision")).map(f => "vision/" + f)))
         .replace("__FONT_CSS__", JSON.stringify((readFileSync(join(dist, "index.html"), "utf8").match(/https:\/\/fonts\.googleapis\.com\/css2[^"]+/) || [""])[0].replace(/&amp;/g, "&")));
       writeFileSync(join(dist, "sw.js"), src);
     },
@@ -56,7 +58,7 @@ function serviceWorker() {
 
 export default defineConfig({
   base: "./", // relative paths, so the built site works from any folder
-  define: { __APP_VERSION__: JSON.stringify(version), __ORT_FILE__: JSON.stringify(ORT_FILE) },
+  define: { __APP_VERSION__: JSON.stringify(version), __ORT_FILE__: JSON.stringify(ORT_FILE), __VISION_BYTES__: statSync(MODEL).size + 3_800_000 },
   build: {
     chunkSizeWarningLimit: 800, // Firebase is ~650 kB; the service worker keeps it on the phone
     rollupOptions: { input: { main: resolve("index.html"), admin: resolve("admin.html") } },
@@ -66,5 +68,6 @@ export default defineConfig({
   plugins: [visionRuntime(), serviceWorker()],
   test: {
     include: ["tests/**/*.test.js"],
+    env: { VITE_FB_API_KEY: "", VITE_FB_PROJECT_ID: "" }, // tests never reach the shop's real data, even with a .env
   },
 });

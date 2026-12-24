@@ -50,5 +50,27 @@
  {"key":"tapemeasure","re":"measuring tape|tape measure","say":["a measuring tape"]},
  {"key":"shovel","re":"shovel|spade|mammoty|crowbar|sickle","say":["a shovel","a farm spade"]},
  {"key":"bucket","re":"bucket|\\bmug\\b","say":["a plastic bucket"]},
- {"key":"none","re":"(?!)","say":["a person","a face","a hand","a room","a table","the floor","a wall","food","a mobile phone","text on paper","a blurry photo"]}
+ {"key":"none","re":"(?!)","say":[
+  "a computer mouse", "a computer keyboard", "a mobile phone", "a smartphone screen", "a laptop computer", "a television", "a tv remote control", "headphones",
+  "earbuds", "a phone charger", "a usb cable", "a camera", "a calculator", "a power bank", "a loudspeaker", "a tablet computer",
+  "a game controller", "a cup", "a coffee mug", "a drinking glass", "a plastic water bottle", "a steel water bottle", "a plate", "a bowl of food",
+  "a spoon", "a fork", "a kitchen knife", "a cooking pot", "a pressure cooker", "a lunch box", "a kettle", "a flask",
+  "a tin can of drink", "a shoe", "a sandal", "a slipper", "a sock", "a shirt", "trousers", "a hat",
+  "a belt", "a handbag", "a backpack", "a wallet", "a wristwatch", "eyeglasses", "sunglasses", "a ring",
+  "a necklace", "a bangle", "an umbrella", "a towel", "a cloth", "a blanket", "a pillow", "house keys on a keyring",
+  "coins", "banknotes", "a credit card", "an identity card", "a book", "a notebook", "a newspaper", "a sheet of paper with text",
+  "a pen", "a pencil", "an eraser", "a ruler", "a stapler", "scissors", "an envelope", "a cardboard box",
+  "a plastic bag", "a calendar", "a photo frame", "a toy car", "a doll", "a teddy bear", "a ball", "building blocks",
+  "a balloon", "a playing card", "a banana", "an apple", "an orange", "a tomato", "an onion", "a potato",
+  "a coconut", "vegetables", "bread", "biscuits", "a cake", "an egg", "rice", "a packet of snacks",
+  "a flower", "a potted plant", "a leaf", "a tree", "grass", "a bar of soap", "a toothbrush", "a tube of toothpaste",
+  "a comb", "a hair brush", "a shampoo bottle", "a perfume bottle", "a lipstick", "a razor", "medicine tablets", "a face mask",
+  "a candle", "a matchbox", "a cigarette lighter", "a dog", "a cat", "a cow", "a bird", "an insect",
+  "a person", "a man's face", "a woman's face", "a child", "an empty hand", "a foot", "a crowd", "a chair",
+  "a table", "a bed", "a sofa", "a door", "a window", "a curtain", "a floor", "a wall",
+  "a ceiling", "a room", "a clock", "a mirror", "a refrigerator", "a washing machine", "a gas stove", "a broom",
+  "a dustbin", "a carpet", "a shelf with goods", "a car", "a motorcycle", "a bicycle", "a bus", "a helmet",
+  "a street", "a building", "the sky", "a landscape", "a blurry dark photo", "a computer screen", "a guitar", "a statue",
+  "a trophy", "a stone"
+ ]}
 ]

@@ -10,7 +10,8 @@ import { productImage } from "./icons.js";
   "What is this?" for someone who doesn't know the products: point the phone at the
   part, tap once, tap the picture that matches. Each tap teaches the app.
     known barcode  → its card opens by itself
-    anything else  → 3 picture cards, "show others", or "say its name"
+    a shop item    → 3 picture cards, "show others", or "say its name"
+    anything else  → "not in our shop" and no cards; the same two buttons still help
   Photos stay in this tab's memory and are gone when the camera closes.
 */
 const $ = id => document.getElementById(id);
@@ -28,7 +29,7 @@ export function initCamera(h) {
     try { const b = await createImageBitmap(f); read(square(b, b.width, b.height, 1), b); }
     catch (err) { log("warn", "photo: " + err.message); }
   };
-  $("camMore").onclick = () => { page = (page + 1) * 3 < Math.min(ranked.length, 12) ? page + 1 : 0; cards(); };
+  $("camMore").onclick = () => { page = (page + 1) * 3 < Math.min(ranked.length, 12) ? page + 1 : 0; status(WHICH); cards(); };
   $("camAgain").onclick = open;
   $("camName").onclick = () => { const s = seen; close(); hooks.sayName(s); };
   $("camCards").addEventListener("click", e => {
@@ -41,6 +42,7 @@ export function initCamera(h) {
 }
 
 const status = t => ($("camStatus").textContent = t);
+const WHICH = "எது இது? தொடுங்கள் · Which one is it? Tap it";
 const LOOKING = "பார்க்கிறேன்… · Looking…";
 
 async function open() {
@@ -50,7 +52,7 @@ async function open() {
   $("cam").hidden = false; document.body.classList.add("cam-open");
   $("camLive").hidden = false; $("camFound").hidden = true; seen = null;
   status("பொருளை கட்டத்துக்குள் வையுங்கள் · Put the item inside the square");
-  // the first time this fetches the model (about 11 MB); after that it is on the phone
+  // the first time this fetches the model (about 27 MB); after that it is on the phone
   wakeEye(p => { if (p < 1 && me === run && !$("cam").hidden) status(`முதல் தடவை மட்டும் தயாராகுது… ${Math.round(p * 100)}% · Getting ready, first time only`); })
     .then(() => { if (me === run && !$("camLive").hidden) status("பொருளை கட்டத்துக்குள் வையுங்கள் · Put the item inside the square"); })
     .catch(e => log("warn", "eye: " + e.message));
@@ -106,9 +108,11 @@ async function read(pic, whole) {
     const raw = await lookAt(pic);
     if (me !== run) return;
     seen.look = lookOf(raw);
-    ranked = rankPhoto(raw, ITEMS, learned.looks);
-    status("எது இது? தொடுங்கள் · Which one is it? Tap it");
-    cards(); hooks.say("whichOne");
+    const { list, inShop } = rankPhoto(raw, ITEMS, learned.looks);
+    ranked = list;
+    if (inShop) { status(WHICH); cards(); hooks.say("whichOne"); return; }
+    page = -1; $("camMore").hidden = !ranked.length; // "show others" starts at the nearest guesses
+    status("இது நம்ம கடையில இல்ல · Not in our shop"); hooks.say("notInShop");
   } catch (e) {
     log("warn", "look: " + e.message);
     if (me !== run) return;

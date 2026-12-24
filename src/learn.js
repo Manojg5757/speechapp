@@ -1,7 +1,7 @@
 import { arrayRemove, arrayUnion, collection, doc, increment, onSnapshot, setDoc } from "firebase/firestore";
 import { db, hasFirebase, log } from "./db.js";
 import { canon, stripSize, hash } from "./search.js";
-import { dot, packLook, unpackLook, SAME } from "./vision/match.js";
+import { dot, packLook, unpackLook, LOOKS, SAME } from "./vision/match.js";
 import { NOISE } from "./nlu/parse.js";
 import { splitQuality } from "./nlu/quality.js";
 
@@ -10,12 +10,15 @@ import { splitQuality } from "./nlu/quality.js";
   rules already allow it. Kinds of doc:
     w-…     word     { phrase, targetId, variantId?, count }     a local name for a product
     bc-…    barcode  { code, targetId, variantId?, count }
-    look-…  look     { targetId, ex: [{ v, at }] }               what the item looks like (numbers, not photos)
+    look2-… look2    { targetId, ex: [{ v, at }] }               what the item looks like (numbers, not photos)
     ask-…   asked    { targetId, n: { "size:2 inch": 4, "want:good": 2, "word:…": 1 } }
+  The 2 is the camera model's version: looks made by another model ("look", version 1)
+  mean nothing to this one, so they are left alone and not used.
   Undo switches a word or barcode off (off: true); nothing is deleted.
   Without Firebase (local dev) it is kept in this browser.
 */
 const KEEP = 12; // looks per product
+const LOOK = "look" + LOOKS;
 let docs = new Map(), listener = null, seen = "";
 export const learned = { words: [], codes: new Map(), looks: new Map(), asked: new Map() };
 
@@ -25,7 +28,7 @@ function rebuild() {
     if (d.off || !(d.count > 0 || d.ex || d.n)) continue;
     if (d.type === "word") learned.words.push(d);
     else if (d.type === "barcode") learned.codes.set(d.code, d);
-    else if (d.type === "look") learned.looks.set(d.targetId, (d.ex || []).map(x => unpackLook(x.v)));
+    else if (d.type === LOOK) learned.looks.set(d.targetId, (d.ex || []).map(x => unpackLook(x.v)));
     else if (d.type === "asked") learned.asked.set(d.targetId, d.n || {});
   }
   const now = JSON.stringify(learned.words.map(w => [w.phrase, w.targetId, w.variantId, w.count]).sort());
@@ -73,9 +76,9 @@ export function learnCode(code, productId, variantId) {
 }
 export function learnLook(look, productId) {
   if (!look || !productId) return null;
-  const id = "look-" + productId, have = learned.looks.get(productId) || [];
+  const id = `${LOOK}-${productId}`, have = learned.looks.get(productId) || [];
   if (have.some(l => dot(l, look) > SAME)) return null;
-  const x = { v: packLook(look), at: Date.now() }, base = { type: "look", targetId: productId };
+  const x = { v: packLook(look), at: Date.now() }, base = { type: LOOK, targetId: productId };
   const old = (docs.get(id) || {}).ex || [];
   write(id, { ...base, ex: arrayUnion(x) }, d => ({ ...d, ...base, ex: [...(d.ex || []), x].slice(-KEEP) }));
   if (hasFirebase && old.length >= KEEP) write(id, { ex: arrayRemove(...old.slice(0, old.length - KEEP + 1)) });

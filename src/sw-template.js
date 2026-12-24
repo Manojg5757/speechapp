@@ -3,6 +3,7 @@ const CACHE = __CACHE__;
 const FILES = __FILES__;
 const FONTS = "kadai-fonts";
 const VISION = "kadai-vision"; // the camera's model: fetched once, kept across app updates
+const VISION_FILES = __VISION_FILES__;
 const FONT_CSS = __FONT_CSS__;
 
 // Best effort: keep the font too, so Tamil text looks the same offline
@@ -26,6 +27,8 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== FONTS && k !== VISION).map(k => caches.delete(k))))
+    .then(() => caches.open(VISION)) // an older model is never used again: give the phone its space back
+    .then(async c => { for (const r of await c.keys()) if (!VISION_FILES.some(f => r.url.endsWith("/" + f))) await c.delete(r); })
     .then(() => self.clients.claim()));
 });
 

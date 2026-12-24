@@ -4,6 +4,7 @@ import { auth, db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } 
 import { sheetToProducts } from "./sheet.js";
 import { toDoc, docsToCSV, importPlan, confirmPrice, keepConfirmed, pricesToConfirm } from "./productDocs.js";
 import { groupAsked, weekOf } from "./asked.js";
+import { LOOKS } from "./vision/match.js";
 import { WANT_LABEL } from "./nlu/quality.js";
 import { PRODUCTS } from "./products.js";
 import { phoneCode } from "./phone.js";
@@ -302,6 +303,7 @@ $("prices").onclick = async e => {
 };
 
 // ---- What the app has learned: what people want of each item, and the names it was taught
+const LOOK = "look" + LOOKS; // photos taught to an older camera model are no longer used, so not listed
 load.learned = async () => {
   try {
     const rows = (await getDocs(collection(db, "aliases"))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -310,14 +312,14 @@ load.learned = async () => {
     const total = r => Object.values(r.n || {}).reduce((a, b) => a + b, 0);
     $("wanted").innerHTML = rows.filter(r => r.type === "asked").sort((a, b) => total(b) - total(a)).slice(0, 60).map(r =>
       `<li><span><b>${esc(name(r.targetId))}</b><small>${Object.entries(r.n || {}).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${esc(label(k))} ${esc(n)}×`).join(" · ")}</small></span></li>`).join("") || none("Nothing yet.");
-    $("taught").innerHTML = rows.filter(r => !r.off && ((["word", "barcode"].includes(r.type) && r.count > 0) || (r.type === "look" && (r.ex || []).length))).map(r =>
-      `<li><span><b>${r.type === "look" ? `${r.ex.length} photo${r.ex.length > 1 ? "s" : ""}` : esc(r.phrase || r.code)}</b><small>means ${esc(name(r.targetId))}</small></span>
+    $("taught").innerHTML = rows.filter(r => !r.off && ((["word", "barcode"].includes(r.type) && r.count > 0) || (r.type === LOOK && (r.ex || []).length))).map(r =>
+      `<li><span><b>${r.type === LOOK ? `${r.ex.length} photo${r.ex.length > 1 ? "s" : ""}` : esc(r.phrase || r.code)}</b><small>means ${esc(name(r.targetId))}</small></span>
         <button class="btn ghost" data-forget="${esc(r.id)}" data-type="${esc(r.type)}">Forget</button></li>`).join("") || none("Nothing yet.");
   } catch (err) { failed("wanted", err); }
 };
 $("taught").onclick = async e => {
   const { forget, type } = e.target.dataset; if (!forget) return;
   e.target.disabled = true;
-  try { await updateDoc(doc(db, "aliases", forget), type === "look" ? { ex: [] } : { off: true, count: 0 }); e.target.closest("li").remove(); }
+  try { await updateDoc(doc(db, "aliases", forget), type === LOOK ? { ex: [] } : { off: true, count: 0 }); e.target.closest("li").remove(); }
   catch (err) { e.target.disabled = false; e.target.textContent = "Try again"; }
 };

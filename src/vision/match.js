@@ -5,11 +5,13 @@ import BASE from "./base.json";
   Which product is in the photo? Pure maths, no DOM (tested in tests/vision.test.js).
 
   The model (src/vision/worker.js) turns a photo into 512 numbers, its "look". Similar
-  things get similar looks. We compare with, strongest first:
-    1. looks learned in this shop (each time someone taps the right card)
-    2. the catalogue photos the app ships with, one kind of part each
-    3. words ("a pvc pipe elbow"): weak, only fills the empty places
-  base.json is made by scripts/vision/make-base.py.
+  things get similar looks. We compare with:
+    1. looks learned in this shop (each time someone taps the right card): strongest
+    2. words ("a pvc pipe elbow"), and the catalogue photos the app ships with
+    3. words for things no hardware shop sells ("a computer mouse"). If the photo is
+       nearer to those, or no item is clearly nearer, it is not a shop item.
+  base.json is made by scripts/vision/make-base.py. The numbers below were set on
+  practice photos and then checked on other ones (CHANGELOG.md, camera model 2).
 */
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const N = BASE.dim;
@@ -33,20 +35,27 @@ export function typeOf(it) {
   return "";
 }
 
-export const SURE = 0.5;      // a learned look this close is almost always the same item
+// Looks are only comparable when the same model made them
+export const LOOKS = BASE.version;
+export const SURE = 0.6;      // a learned look this close is almost always the same item
 export const SAME = 0.97;     // the same photo again: nothing new to learn
-const WORD = 0.12;            // how much the word guess counts
+const CLEAR = 0.012;          // how much nearer an item must be than every "not a shop item" word
+const PHOTO = 0.1;            // how much a likeness to a catalogue photo adds
+const extra = (likeness, w) => w * Math.max(0, likeness - 0.2);
 
-// raw model output + products + learned looks (Map: product id → looks) → [{ it, s, learned }], best first
+/*
+  raw model output + products + learned looks (Map: product id → looks)
+  → { list: [{ it, s, learned }] best first, inShop }
+*/
 export function rankPhoto(raw, items, looks = new Map()) {
-  const u = unit(raw), q = lookOf(raw), type = {};
-  TEXT.forEach((t, i) => (type[BASE.types[i]] = (WORD * (dot(u, t) - BASE.offset[i])) / BASE.sd));
-  PHOTOS.forEach((p, i) => { const k = BASE.photoTypes[i]; type[k] = Math.max(type[k] ?? -1, dot(q, p)); });
-  return items.map(it => {
-    const mine = looks.get(it.id || it.name) || [];
-    const best = mine.length ? Math.max(...mine.map(l => dot(q, l))) : -1;
-    const guess = type[typeOf(it)] ?? -0.5;
-    // a learned look is worth more than a guess of the same size
-    return { it, s: Math.max(best > 0.25 ? best + 0.1 : -1, guess), learned: best >= SURE };
+  const u = unit(raw), q = lookOf(raw), type = {}, like = {};
+  TEXT.forEach((t, i) => { const k = BASE.types[i]; type[k] = Math.max(type[k] ?? -1, dot(u, t)); });
+  PHOTOS.forEach((p, i) => { const k = BASE.photoTypes[i]; like[k] = Math.max(like[k] ?? -1, dot(q, p)); });
+  const list = items.map(it => {
+    const k = typeOf(it), best = Math.max(-1, ...(looks.get(it.id || it.name) || []).map(l => dot(q, l)));
+    const guess = k ? type[k] + extra(like[k] ?? -1, PHOTO) : -1;
+    const learned = best >= SURE;
+    return { it, s: learned ? 1 + best : guess + extra(best, PHOTO), learned };
   }).sort((a, b) => b.s - a.s || (b.it.sellCount || 0) - (a.it.sellCount || 0));
+  return { list, inShop: !!list.length && (list[0].learned || list[0].s - type.none > CLEAR) };
 }

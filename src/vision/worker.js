@@ -23,11 +23,11 @@ async function load({ model, runtime, total }) {
 }
 let loading = null;
 onmessage = async e => {
-  const { id, files, pixels } = e.data;
+  const { id, files, pixels, side } = e.data;
   try {
     await (loading = loading || load(files));
     if (!pixels) return postMessage({ id, ok: true });
-    const out = await session.run({ pixel_values: new ort.Tensor("float32", pixels, [1, 3, 224, 224]) });
+    const out = await session.run({ pixel_values: new ort.Tensor("float32", pixels, [1, 3, side, side]) });
     postMessage({ id, look: out.image_embeds.data });
   } catch (err) { loading = null; postMessage({ id, error: String(err.message || err) }); }
 };

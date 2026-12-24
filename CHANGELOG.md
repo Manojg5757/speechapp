@@ -1,5 +1,19 @@
 # Changelog
 
+## Camera model 2: right answers, and "not in our shop" (2026-12-24, branch `camera-model`)
+
+- The old model (TinyCLIP 8M) was too weak: it always showed 3 cards, so a mouse became a bulb. The new one is
+  Meta's PE-Core Small (Apache 2.0, shop use allowed), 8-bit, on 256 px pictures: 23.5 MB, plus the 3.8 MB runtime.
+- Something that isn't a shop item shows no cards: "இது நம்ம கடையில இல்ல · Not in our shop". "Show others" still
+  gives the nearest guesses and "say its name" still teaches it.
+- Tested on 124 everyday photos that were not used to set the cut-offs (never stored in the repo), with nothing taught:
+  shop items right in the 3 cards 34 → 61 of 66, other things refused 0 → 57 of 58 (new model: in the built app, in Chromium).
+  Weakest: loose nails (4 of 7).
+- Also tried: TinyCLIP 39M and 40M (51 and 52 of 66, about 40 MB) and PE-Core Tiny (7 MB, 45 of 66; 55 at 384 px).
+  PE-Core Small at 384 px got 65 of 66 but takes twice as long per photo. MobileCLIP's licence is for research only.
+- Photos taught to the old model are ignored (kept in Firestore as `look`, new ones are `look2`): teach them again.
+- Tests can no longer reach the real Firebase project, even with a `.env`.
+
 ## New look for the owner's page (2026-12-24)
 
 - `/admin.html` says how to use it at the top. Each job is one line that opens with a tap; a yellow number means

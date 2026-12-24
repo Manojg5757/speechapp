@@ -6,7 +6,7 @@ import { canon, isNum } from "./search.js";
   "ta" is used when the phone has a Tamil voice, "en" otherwise.
 */
 const has = x => x !== undefined && x !== null && x !== "";
-const LINES = {
+export const LINES = {
   ta: {
     greet: "வணக்கம் அம்மா! உங்களுக்கு என்ன உதவி வேணும்?",
     // shelf, box or price can be empty in the sheet: then that part is left out
@@ -43,6 +43,7 @@ const LINES = {
     came: what => `சரி அம்மா. ${what} வந்ததை குறிச்சுட்டேன்.`,
     whichOne: "இதுல எது அம்மா? படத்தை தொடுங்க.",
     sayItsName: "பெயர் சொல்லுங்க அம்மா, நான் தேடித் தரேன்.",
+    notInShop: "இது நம்ம கடையில இல்ல அம்மா.",
   },
   en: {
     greet: "Vanakkam amma! Ungalukku enna udhavi venum?",
@@ -78,6 +79,7 @@ const LINES = {
     came: what => `OK Amma. I've noted that ${what} came.`,
     whichOne: "Which of these is it, Amma? Tap the picture.",
     sayItsName: "Say its name, Amma, and I will find it.",
+    notInShop: "This is not in our shop, Amma.",
   },
 };
 

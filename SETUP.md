@@ -80,5 +80,6 @@ phone, it shows a new code: approve it, and **Remove** the old one.
 
 ## Camera (once per phone)
 
-Open "இது என்ன?" once on wifi and tap Allow. It downloads about 11 MB, then works offline.
+Open "இது என்ன?" once on wifi and tap Allow. It downloads about 27 MB, then works offline.
+After the update to camera model 2 (December 2026) each phone downloads once more, and items must be taught again.
 Teach it: photograph an item, tap its picture. One or two photos of each common item are enough to start.
