@@ -4,118 +4,137 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Kadai Admin</title>
+<title>My shop · Owner</title>
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Catamaran:wght@400;600;800&display=swap">
 </head>
 <body>
 <main class="adm">
-  <header class="adm-head">
-    <h1>Kadai admin</h1>
-    <span id="who" class="muted"></span>
-    <button id="out" class="btn ghost" hidden>Sign out</button>
+  <header>
+    <h1>My shop<small>For the owner</small></h1>
+    <a class="btn ghost" id="toApp" href="./index.html" hidden>Open the shop app</a>
   </header>
 
-  <section id="gate" class="card">
-    <p id="gateMsg">Sign in with the owner's email and password.</p>
-    <form id="in" class="login">
-      <input id="email" type="email" placeholder="Email" autocomplete="username" required>
-      <input id="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+  <section id="gate" class="card in">
+    <p id="gateMsg">Sign in with your owner email and password.</p>
+    <form id="in" class="form">
+      <label>Email<input id="email" type="email" autocomplete="username" required></label>
+      <label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
       <button class="btn" type="submit">Sign in</button>
     </form>
-    <form id="setup" class="login" hidden>
-      <input id="shopName" placeholder="Shop name" value="Kadai">
-      <input id="momEmail" type="email" placeholder="Mother's sign-in email (optional, can add later)">
-      <button class="btn" type="submit">Create shop settings</button>
+    <form id="setup" class="form" hidden>
+      <label>Shop name<input id="shopName" value="Kadai"></label>
+      <label>Mother's email (you can leave this empty)<input id="momEmail" type="email"></label>
+      <button class="btn" type="submit">Create the shop</button>
       <p id="setupMsg" class="status"></p>
     </form>
   </section>
 
   <div id="app" hidden>
-    <section class="card">
-      <h2>Products <span id="count" class="muted"></span></h2>
-      <p class="muted">Import the product sheet as CSV (Google Sheets: File → Download → .csv). Same columns as
-        <code>sheet-template/kadai-products.csv</code>. Rows with the same Product make one product.</p>
-      <div class="row">
-        <label class="btn">Choose CSV file<input id="file" type="file" accept=".csv,text/csv" hidden></label>
-        <button id="export" class="btn ghost">Export CSV (backup)</button>
-        <button id="sample" class="btn ghost">Load sample products</button>
+    <section class="how">
+      <b>How to use this page</b>
+      <ol>
+        <li>Your mom uses the shop app. This page is only for you.</li>
+        <li>Tap a line to open it. Tap it again to close it.</li>
+        <li>A <b class="count wait">yellow number</b> means something is waiting for you.</li>
+      </ol>
+    </section>
+
+    <h2>Check these</h2>
+    <details class="card" name="adm" id="secPhones">
+      <summary><i aria-hidden="true">📱</i><span>Phones<small>Allow a new phone to open the shop app</small></span><b class="count" id="phoneCount"></b></summary>
+      <div class="in">
+        <p>A new phone shows a code. If the same code is here, press <b>Allow</b>. You do this once for each phone.</p>
+        <ul id="phones" class="rows"></ul>
+        <p id="phoneMsg" class="status bad"></p>
       </div>
-      <div id="plan" hidden>
-        <p id="planText"></p>
-        <label class="check"><input type="checkbox" id="drop"> Also delete <b id="dropN">0</b> products that aren't in this file</label>
-        <div class="row"><button id="apply" class="btn">Import</button><button id="cancel" class="btn ghost">Cancel</button></div>
+    </details>
+    <details class="card" name="adm" id="secPrices">
+      <summary><i aria-hidden="true">🏷️</i><span>Prices to check<small>Items sold without a price in your list</small></span><b class="count" id="priceCount"></b></summary>
+      <div class="in">
+        <p>Your mom typed these prices while selling. Correct the price if it is wrong, then press <b>OK</b>.</p>
+        <ul id="prices" class="rows"></ul>
       </div>
-      <p id="status" class="status"></p>
-    </section>
+    </details>
+    <details class="card" name="adm" id="secOrders">
+      <summary><i aria-hidden="true">🛒</i><span>Things to buy<small>Items that ran out</small></span><b class="count" id="orderCount"></b></summary>
+      <div class="in">
+        <p>Your mom told the app that these ran out. Press <b>Bought</b> to take one off the list.</p>
+        <ul id="orders" class="rows"></ul>
+      </div>
+    </details>
+    <details class="card" name="adm" id="secAsked">
+      <summary><i aria-hidden="true">🙋</i><span>Asked for, but we don't have it<small>Ideas for what to stock next</small></span><b class="count" id="askedCount"></b></summary>
+      <div class="in">
+        <p>Customers asked for these and the shop didn't have them. The most asked is first.</p>
+        <div class="week"><button id="askedOlder" class="btn ghost" aria-label="Week before">←</button><b id="askedWeek"></b><button id="askedNewer" class="btn ghost" aria-label="Week after">→</button></div>
+        <ul id="asked" class="rows"></ul>
+      </div>
+    </details>
 
-    <section class="card">
-      <h2>Shop settings</h2>
-      <p class="muted">The UPI ID makes the QR code on the phone (made on the phone, works offline).</p>
-      <form id="settings" class="login">
-        <input id="setShop" placeholder="Shop name">
-        <input id="setUpi" placeholder="UPI ID, e.g. 98xxxxxx@okaxis" autocapitalize="off">
-        <input id="setUpiName" placeholder="Name shown in the UPI app">
-        <input id="setEmails" placeholder="Allowed emails, comma separated">
-        <button class="btn" type="submit">Save</button>
-      </form>
-      <p id="setMsg" class="status"></p>
-    </section>
+    <h2>My shop</h2>
+    <details class="card" name="adm" id="secProducts">
+      <summary><i aria-hidden="true">📦</i><span>Products<small>Add or change items from your sheet</small></span><b class="count" id="count"></b></summary>
+      <div class="in">
+        <ol class="steps">
+          <li>Open your product list in Google Sheets. Choose <b>File</b>, <b>Download</b>, <b>Comma separated values (.csv)</b>.</li>
+          <li>Choose that file here. Nothing changes yet.<label class="btn">Choose the file<input id="file" type="file" accept=".csv,text/csv" hidden></label></li>
+          <li>Read what will change, then press <b>Update the app</b>.
+            <div id="plan" class="plan" hidden>
+              <p id="planText"></p>
+              <label class="check"><input type="checkbox" id="drop"><span>Also delete the <b id="dropN">0</b> items that are not in this file</span></label>
+              <div class="acts"><button id="apply" class="btn">Update the app</button><button id="cancel" class="btn ghost">Cancel</button></div>
+            </div></li>
+        </ol>
+        <p id="status" class="status" role="status"></p>
+        <div class="acts"><button id="export" class="btn ghost">Download a backup</button><button id="sample" class="btn ghost">Try sample items</button></div>
+      </div>
+    </details>
+    <details class="card" name="adm" id="secCust">
+      <summary><i aria-hidden="true">📒</i><span>Who owes money<small>Credit, highest first</small></span><b class="count" id="custCount"></b></summary>
+      <div class="in">
+        <p>These change only when your mom gives credit or takes a payment in the shop app.</p>
+        <ul id="customers" class="rows"></ul>
+      </div>
+    </details>
+    <details class="card" name="adm" id="secShop">
+      <summary><i aria-hidden="true">🏪</i><span>Shop details<small>Shop name and GPay / UPI</small></span></summary>
+      <div class="in">
+        <form id="settings" class="form">
+          <label>Shop name<input id="setShop"></label>
+          <label>UPI ID<small>Makes the QR code that customers scan</small><input id="setUpi" placeholder="98xxxxxx@okaxis" autocapitalize="off"></label>
+          <label>Name customers see when they pay<input id="setUpiName"></label>
+          <label>Emails that may use the app<small>Put a comma between two emails</small><input id="setEmails" autocapitalize="off"></label>
+          <button class="btn" type="submit">Save</button>
+        </form>
+        <p id="setMsg" class="status" role="status"></p>
+      </div>
+    </details>
 
-    <section class="card">
-      <h2>Phones <span id="phoneCount" class="muted"></span></h2>
-      <p class="muted">The shop phones have no login. A new phone shows a code and waits; approve it here once.
-        Check the code matches the one on the phone. Remove a phone that's lost or not yours.</p>
-      <ol id="phones" class="logs"></ol>
-    </section>
-
-    <section class="card">
-      <h2>Customers <span id="custCount" class="muted"></span></h2>
-      <p class="muted">Credit balances, highest first. They change only through the app (credit, payment, Undo).</p>
-      <ol id="customers" class="logs"></ol>
-    </section>
-
-    <section class="card">
-      <h2>Asked for, not in the shop</h2>
-      <p class="muted">Customers asked for these and we didn't have them. Most asked first.</p>
-      <div class="row"><button id="askedOlder" class="btn ghost">← Week before</button><b id="askedWeek"></b><button id="askedNewer" class="btn ghost">Week after →</button></div>
-      <ol id="asked" class="logs"></ol>
-    </section>
-
-    <section class="card">
-      <h2>To order <span id="orderCount" class="muted"></span></h2>
-      <p class="muted">She said these ran out. They also clear when she says the stock came.</p>
-      <ol id="orders" class="logs"></ol>
-    </section>
-
-    <section class="card">
-      <h2>Prices to confirm <span id="priceCount" class="muted"></span></h2>
-      <p class="muted">These had no price, so she typed one while selling. Correct it if needed, then confirm.</p>
-      <ol id="prices" class="logs"></ol>
-    </section>
-
-    <section class="card">
-      <h2>What the app has learned</h2>
-      <p class="muted">Sizes, qualities and words people use for each item, and the names and photos she taught it.</p>
-      <button id="loadLearned" class="btn ghost">Show</button>
-      <h3>What people ask for</h3><ol id="wanted" class="logs"></ol>
-      <h3>Names, barcodes and photos taught</h3><ol id="taught" class="logs"></ol>
-    </section>
-
-    <section class="card">
-      <h2>Not understood</h2>
-      <p class="muted">What she said that the app didn't get, most frequent first. Add these words to the
-        product's "Other names" in the sheet and import again.</p>
-      <button id="loadMisses" class="btn ghost">Show</button>
-      <ol id="misses" class="logs"></ol>
-    </section>
-
-    <section class="card">
-      <h2>Logs</h2>
-      <p class="muted">Errors from the phones, newest first. She never sees these.</p>
-      <button id="loadLogs" class="btn ghost">Show last 50</button>
-      <ol id="logs" class="logs"></ol>
-    </section>
+    <h2>Extra <small>You rarely need these</small></h2>
+    <details class="card" name="adm" id="secLearned" data-load="learned">
+      <summary><i aria-hidden="true">💡</i><span>What the app has learned<small>Names, sizes and photos</small></span></summary>
+      <div class="in">
+        <h3>What people ask for</h3><ul id="wanted" class="rows"></ul>
+        <h3>What your mom taught it</h3><ul id="taught" class="rows"></ul>
+      </div>
+    </details>
+    <details class="card" name="adm" id="secMisses" data-load="misses">
+      <summary><i aria-hidden="true">❓</i><span>Words it didn't understand<small>Teach it these words</small></span></summary>
+      <div class="in">
+        <p>To teach a word, add it to that item's other names in your sheet, then update the products.</p>
+        <ul id="misses" class="rows"></ul>
+      </div>
+    </details>
+    <details class="card" name="adm" id="secLogs" data-load="logs">
+      <summary><i aria-hidden="true">🔧</i><span>Problems on the phones<small>For fixing the app</small></span></summary>
+      <div class="in">
+        <ul id="logs" class="rows"></ul>
+      </div>
+    </details>
   </div>
+  <footer><span id="who"></span><button id="out" class="btn ghost" hidden>Sign out</button></footer>
 </main>
 <script type="module" src="/src/admin.js"></script>
 </body>

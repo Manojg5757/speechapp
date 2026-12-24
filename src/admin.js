@@ -13,6 +13,10 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const say = (msg, bad) => { $("status").textContent = msg; $("status").classList.toggle("bad", !!bad); };
 
+// The number on a line: yellow when it waits for the owner
+const count = (id, n, waits) => { $(id).textContent = n || ""; $(id).classList.toggle("wait", !!(n && waits)); };
+const none = text => `<li class="none">${text}</li>`;
+
 let current = [], pending = null;
 
 if (!hasFirebase) {
@@ -47,7 +51,7 @@ if (!hasFirebase) {
   onUser(async u => {
     $("who").textContent = u ? u.email : "";
     $("out").hidden = !u; $("in").hidden = !!u;
-    if (!u) { $("setup").hidden = true; $("gate").hidden = false; $("app").hidden = true; $("gateMsg").textContent = "Sign in with the owner's email and password."; return; }
+    if (!u) { $("setup").hidden = true; $("gate").hidden = false; $("app").hidden = true; $("toApp").hidden = true; $("gateMsg").textContent = "Sign in with your owner email and password."; return; }
     const shop = await getShop();
     $("setup").hidden = true;
     if (!shop) {
@@ -64,7 +68,7 @@ if (!hasFirebase) {
         : `Can't read <code>settings/shop</code>. Create it in the Firebase console (see SETUP.md) with your email in <code>adminEmail</code> and <code>allowedEmails</code>, and publish the rules.`;
       return;
     }
-    $("gate").hidden = true; $("app").hidden = false;
+    $("gate").hidden = true; $("app").hidden = false; $("toApp").hidden = false;
     fillSettings(shop);
     watchCustomerList();
     watchPhones();
@@ -77,7 +81,7 @@ if (!hasFirebase) {
 async function refresh() {
   const snap = await getDocs(collection(db, "products"));
   current = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  $("count").textContent = `· ${current.length} in Firestore`;
+  count("count", current.length);
   drawPrices();
 }
 
@@ -86,12 +90,12 @@ function preview(products, source) {
   const dup = docs.length - new Set(docs.map(d => d.id)).size;
   pending = { docs, plan: importPlan(docs, current) };
   const { add, change, keep, missing } = pending.plan;
-  $("planText").innerHTML = `<b>${esc(source)}</b>: ${docs.length} products — <b>${add.length}</b> new, <b>${change.length}</b> changed, ${keep.length} unchanged.` +
-    (dup ? ` <span class="bad">${dup} share a name with another product and will be merged.</span>` : "") +
-    (missing.length ? `<br>${missing.length} in Firestore but not in this file: ${missing.slice(0, 8).map(d => esc(d.name)).join(", ")}${missing.length > 8 ? "…" : ""}` : "");
+  $("planText").innerHTML = `<b>${esc(source)}</b> has ${docs.length} items: <b>${add.length} new</b>, <b>${change.length} changed</b>, ${keep.length} the same.` +
+    (dup ? ` <span class="bad">${dup} have the same name as another item and will be joined with it.</span>` : "") +
+    (missing.length ? `<br>${missing.length} are in the app but not in this file: ${missing.slice(0, 8).map(d => esc(d.name)).join(", ")}${missing.length > 8 ? "…" : ""}` : "");
   $("dropN").textContent = missing.length;
   $("drop").checked = false; $("drop").parentElement.hidden = !missing.length;
-  $("plan").hidden = false; say("");
+  $("plan").hidden = false; say(""); $("plan").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 $("file").onchange = async e => {
@@ -103,7 +107,7 @@ $("file").onchange = async e => {
     preview(products, f.name);
   } catch (err) { say("Couldn't read that file: " + err.message, true); }
 };
-$("sample").onclick = () => preview(PRODUCTS, "Sample products");
+$("sample").onclick = () => preview(PRODUCTS, "The sample list");
 $("cancel").onclick = () => { pending = null; $("plan").hidden = true; };
 
 $("apply").onclick = async () => {
@@ -123,8 +127,8 @@ $("apply").onclick = async () => {
     }
     pending = null; $("plan").hidden = true;
     await refresh();
-    say(`Done: ${add.length} added, ${change.length} updated${$("drop").checked ? `, ${missing.length} deleted` : ""}.`);
-  } catch (err) { say("Import failed: " + (err.code || err.message), true); }
+    say(`Done. ${add.length} added, ${change.length} changed${$("drop").checked ? `, ${missing.length} deleted` : ""}.`);
+  } catch (err) { say("That didn't work, please try again. " + (err.code || err.message), true); }
   finally { $("apply").disabled = false; }
 };
 
@@ -137,13 +141,19 @@ $("export").onclick = async () => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 
-$("loadLogs").onclick = async () => {
+// ---- The lists under "Extra" load when their line is opened
+const load = {};
+document.querySelectorAll("details[data-load]").forEach(d => d.addEventListener("toggle", () => {
+  if (!d.open) return;
+  d.querySelectorAll(".rows").forEach(l => (l.innerHTML = none("Loading…"))); load[d.dataset.load]();
+}));
+load.logs = async () => {
   try {
     const snap = await getDocs(query(collection(db, "logs"), orderBy("at", "desc"), limit(50)));
     $("logs").innerHTML = snap.docs.map(d => {
       const l = d.data();
-      return `<li><b class="${l.level === "error" ? "bad" : ""}">${esc(l.level)}</b> ${esc(new Date(l.at).toLocaleString("en-IN"))} · v${esc(l.appVersion || "?")} · ${esc(l.email || "")}<br>${esc(l.msg)}${l.stack ? `<pre>${esc(l.stack)}</pre>` : ""}</li>`;
-    }).join("") || "<li>No logs.</li>";
+      return `<li><span><b class="${l.level === "error" ? "bad" : ""}">${esc(l.msg)}</b><small>${esc(new Date(l.at).toLocaleString("en-IN"))} · ${esc(l.level)} · v${esc(l.appVersion || "?")} ${esc(l.email || "")}</small></span>${l.stack ? `<pre>${esc(l.stack)}</pre>` : ""}</li>`;
+    }).join("") || none("No problems. Good.");
   } catch (err) { $("logs").innerHTML = `<li class="bad">${esc(err.code || err.message)}</li>`; }
 };
 
@@ -164,7 +174,7 @@ $("settings").onsubmit = async e => {
       shopName: $("setShop").value.trim(), upiId: $("setUpi").value.trim(), upiName: $("setUpiName").value.trim(), allowedEmails: emails,
     });
     $("setEmails").value = emails.join(", ");
-    $("setMsg").textContent = "Saved.";
+    $("setMsg").textContent = "Saved ✓";
   } catch (err) { $("setMsg").textContent = "Failed: " + (err.code || err.message); }
 };
 
@@ -175,14 +185,14 @@ function watchPhones() {
   let asked = [], ok = [];
   const draw = () => {
     const ids = [...new Set([...asked.map(p => p.id), ...ok])];
-    $("phoneCount").textContent = `· ${ok.length} approved`;
+    count("phoneCount", ids.filter(id => !ok.includes(id)).length || ok.length, ids.some(id => !ok.includes(id)));
     $("phones").innerHTML = ids.length ? ids.map(id => {
       const p = asked.find(x => x.id === id) || {}, on = ok.includes(id);
-      const when = p.at && p.at.toDate ? p.at.toDate().toLocaleString() : "";
-      return `<li><b>${esc(phoneCode(id))}</b> ${esc(p.name || "Phone")} <span class="muted">${esc(when)}</span> ` +
-        (on ? `<span class="muted">approved</span> <button class="btn ghost" data-rm="${esc(id)}">Remove</button>`
-            : `<button class="btn" data-ok="${esc(id)}">Approve</button> <button class="btn ghost" data-rm="${esc(id)}">Ignore</button>`) + `</li>`;
-    }).join("") : `<li class="muted">No phones yet. Open the app on her phone; it shows up here.</li>`;
+      const when = p.at && p.at.toDate ? p.at.toDate().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+      return `<li><span><b class="code">${esc(phoneCode(id))}</b><small>${esc(p.name || "Phone")}${when ? " · " + esc(when) : ""}${on ? " · allowed ✓" : ""}</small></span>` +
+        (on ? `<button class="btn ghost" data-rm="${esc(id)}">Remove</button>`
+            : `<button class="btn" data-ok="${esc(id)}">Allow</button><button class="btn ghost" data-rm="${esc(id)}">Not mine</button>`) + `</li>`;
+    }).join("") : none("No phones yet. Open the shop app on a phone and it shows up here.");
   };
   const u1 = onSnapshot(collection(db, "phones"), snap => { asked = snap.docs.map(d => ({ id: d.id, ...d.data() })); draw(); },
     e => { $("phones").innerHTML = `<li class="bad">Can't read phones: ${esc(e.code)}. Publish the new firestore.rules.</li>`; });
@@ -199,7 +209,7 @@ $("phones").onclick = async e => {
       await updateDoc(doc(db, "settings", "shop"), { phones: arrayRemove(rmId) });
       await deleteDoc(doc(db, "phones", rmId)).catch(() => {});
     }
-  } catch (err) { e.target.disabled = false; $("setMsg").textContent = "Phone change failed: " + (err.code || err.message); }
+  } catch (err) { e.target.disabled = false; $("phoneMsg").textContent = "That didn't work, please try again. " + (err.code || err.message); }
 };
 
 // ---- Customers and balances
@@ -209,15 +219,14 @@ function watchCustomerList() {
   stopCust = onSnapshot(collection(db, "customers"), snap => {
     const cs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.balance || 0) - (a.balance || 0));
     const due = cs.reduce((t, c) => t + Math.max(0, c.balance || 0), 0);
-    $("custCount").textContent = `· ${cs.length} · total due ₹${due.toLocaleString("en-IN")}`;
-    $("customers").innerHTML = cs.map(c => `<li><b>${esc(c.nameTa || c.name)}</b>${c.nameTa && c.nameTa !== c.name ? " · " + esc(c.name) : ""}
-      — <b class="${(c.balance || 0) > 0 ? "bad" : ""}">₹${Math.round(c.balance || 0).toLocaleString("en-IN")}</b>
-      <span class="muted">${c.lastAt ? " · last " + esc(new Date(c.lastAt).toLocaleDateString("en-IN")) : ""}</span></li>`).join("") || "<li>No customers yet.</li>";
+    $("custCount").textContent = due ? "₹" + Math.round(due).toLocaleString("en-IN") : "";
+    $("customers").innerHTML = cs.map(c => `<li><span><b>${esc(c.nameTa || c.name)}</b><small>${c.nameTa && c.nameTa !== c.name ? esc(c.name) : ""}${c.lastAt ? " · " + esc(day(c.lastAt)) : ""}</small></span>
+      <b class="${(c.balance || 0) > 0 ? "bad" : ""}">₹${Math.round(c.balance || 0).toLocaleString("en-IN")}</b></li>`).join("") || none("Nobody owes money.");
   }, err => { $("customers").innerHTML = `<li class="bad">${esc(err.code)}</li>`; });
 }
 
 // ---- Misses, grouped
-$("loadMisses").onclick = async () => {
+load.misses = async () => {
   try {
     const snap = await getDocs(query(collection(db, "misses"), orderBy("at", "desc"), limit(300)));
     const by = new Map();
@@ -230,8 +239,7 @@ $("loadMisses").onclick = async () => {
       by.set(k, e);
     }
     const rows = [...by.values()].sort((a, b) => b.n - a.n || b.last - a.last);
-    $("misses").innerHTML = rows.map(e => `<li><b>${esc(e.text)}</b> × ${e.n} <span class="muted">· ${esc(new Date(e.last).toLocaleDateString("en-IN"))}</span>
-      ${e.alts.size ? `<br><small class="muted">also heard: ${[...e.alts].slice(0, 4).map(esc).join(" / ")}</small>` : ""}</li>`).join("") || "<li>Nothing yet.</li>";
+    $("misses").innerHTML = rows.map(e => `<li><span><b>${esc(e.text)}</b><small>${esc(day(e.last))}${e.alts.size ? " · or: " + [...e.alts].slice(0, 4).map(esc).join(" / ") : ""}</small></span><b>${e.n}×</b></li>`).join("") || none("Nothing. It understood everything.");
   } catch (err) { $("misses").innerHTML = `<li class="bad">${esc(err.code || err.message)}</li>`; }
 };
 
@@ -244,13 +252,13 @@ let back = 0;
 async function showAsked(n) {
   back = Math.max(0, n);
   const { from, to } = weekOf(Date.now(), back);
-  $("askedWeek").textContent = back ? `${day(from)} – ${day(to)}` : "last 7 days";
+  $("askedWeek").textContent = back ? `${day(from)} to ${day(to)}` : "Last 7 days";
   $("askedNewer").disabled = !back;
   try {
     const snap = await getDocs(query(collection(db, "misses"), where("at", ">", from), where("at", "<=", to)));
     const rows = groupAsked(snap.docs.map(d => d.data()));
-    $("asked").innerHTML = rows.map(e => `<li><b>${esc(e.words)}</b>${e.size ? ` · size <b>${esc(e.size)}</b>` : ""} × ${e.n}
-      <span class="muted">· last ${esc(day(e.last))}${e.want.length ? " · wanted " + esc(wants(e.want)) : ""}</span></li>`).join("") || "<li>Nothing this week.</li>";
+    if (!back) count("askedCount", rows.length);
+    $("asked").innerHTML = rows.map(e => `<li><span><b>${esc(e.words)}${e.size ? `, ${esc(e.size)}` : ""}</b><small>${esc(day(e.last))}${e.want.length ? " · wanted " + esc(wants(e.want)) : ""}</small></span><b>${e.n}×</b></li>`).join("") || none("Nothing this week.");
   } catch (err) { failed("asked", err); }
 }
 $("askedOlder").onclick = () => showAsked(back + 1);
@@ -262,24 +270,24 @@ function watchOrderList() {
   if (stopOrders) return;
   stopOrders = onSnapshot(query(collection(db, "reorder"), where("done", "==", false)), snap => {
     const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
-    $("orderCount").textContent = `· ${rows.length}`;
-    $("orders").innerHTML = rows.map(r => `<li><b>${esc(r.name)} ${esc(r.label || "")}</b> <span class="muted">${esc(day(r.requestedAt))}</span>
-      <button class="btn ghost" data-done="${esc(r.id)}">Ordered</button></li>`).join("") || "<li>Nothing to order.</li>";
+    count("orderCount", rows.length, true);
+    $("orders").innerHTML = rows.map(r => `<li><span><b>${esc(r.name)} ${esc(r.label || "")}</b><small>${esc(day(r.requestedAt))}</small></span>
+      <button class="btn" data-done="${esc(r.id)}">Bought</button></li>`).join("") || none("Nothing to buy.");
   }, err => failed("orders", err));
 }
 $("orders").onclick = async e => {
   const id = e.target.dataset.done; if (!id) return;
   e.target.disabled = true;
-  try { await updateDoc(doc(db, "reorder", id), { done: true }); } catch (err) { e.target.disabled = false; e.target.textContent = "Failed, try again"; }
+  try { await updateDoc(doc(db, "reorder", id), { done: true }); } catch (err) { e.target.disabled = false; e.target.textContent = "Try again"; }
 };
 
 // ---- Prices typed at the counter, waiting for a yes
 function drawPrices() {
   const rows = pricesToConfirm(current);
-  $("priceCount").textContent = `· ${rows.length}`;
-  $("prices").innerHTML = rows.map(r => `<li><b>${esc(r.name)} ${esc(r.label)}</b>${r.loose ? " · 1 metre" : ""} <span class="muted">last sold ${esc(day(r.at))}</span>
+  count("priceCount", rows.length, true);
+  $("prices").innerHTML = rows.map(r => `<li><span><b>${esc(r.name)} ${esc(r.label)}</b><small>${r.loose ? "1 metre · " : ""}sold ${esc(day(r.at))}</small></span>
     ₹<input type="number" inputmode="numeric" min="1" step="1" value="${esc(r.price)}" aria-label="Price">
-    <button class="btn" data-id="${esc(r.id)}" data-key="${esc(r.key)}">Confirm</button></li>`).join("") || "<li>No prices waiting.</li>";
+    <button class="btn" data-id="${esc(r.id)}" data-key="${esc(r.key)}">OK</button></li>`).join("") || none("Nothing to check.");
 }
 $("prices").onclick = async e => {
   const { id, key } = e.target.dataset; if (!key) return;
@@ -290,26 +298,26 @@ $("prices").onclick = async e => {
     const ref = doc(db, "products", id);
     await runTransaction(db, async t => { const s = await t.get(ref); if (s.exists()) t.update(ref, { ...confirmPrice(s.data(), key, price), updatedAt: serverTimestamp() }); });
     await refresh();
-  } catch (err) { e.target.disabled = false; e.target.textContent = "Failed, try again"; }
+  } catch (err) { e.target.disabled = false; e.target.textContent = "Try again"; }
 };
 
 // ---- What the app has learned: what people want of each item, and the names it was taught
-$("loadLearned").onclick = async () => {
+load.learned = async () => {
   try {
     const rows = (await getDocs(collection(db, "aliases"))).docs.map(d => ({ id: d.id, ...d.data() }));
     const name = id => (current.find(p => p.id === id) || { name: id }).name;
     const label = k => { const [kind, ...r] = k.split(":"), v = r.join(":"); return kind === "want" ? WANT_LABEL[v] || v : kind === "miss" ? `${v} (not stocked)` : kind === "word" ? `“${v}”` : v; };
     const total = r => Object.values(r.n || {}).reduce((a, b) => a + b, 0);
     $("wanted").innerHTML = rows.filter(r => r.type === "asked").sort((a, b) => total(b) - total(a)).slice(0, 60).map(r =>
-      `<li><b>${esc(name(r.targetId))}</b><br>${Object.entries(r.n || {}).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${esc(label(k))} × ${esc(n)}`).join(" · ")}</li>`).join("") || "<li>Nothing yet.</li>";
+      `<li><span><b>${esc(name(r.targetId))}</b><small>${Object.entries(r.n || {}).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${esc(label(k))} ${esc(n)}×`).join(" · ")}</small></span></li>`).join("") || none("Nothing yet.");
     $("taught").innerHTML = rows.filter(r => !r.off && ((["word", "barcode"].includes(r.type) && r.count > 0) || (r.type === "look" && (r.ex || []).length))).map(r =>
-      `<li><b>${r.type === "look" ? `${r.ex.length} photo(s)` : esc(r.phrase || r.code)}</b> → ${esc(name(r.targetId))}
-        <button class="btn ghost" data-forget="${esc(r.id)}" data-type="${esc(r.type)}">Forget</button></li>`).join("") || "<li>Nothing taught yet.</li>";
+      `<li><span><b>${r.type === "look" ? `${r.ex.length} photo${r.ex.length > 1 ? "s" : ""}` : esc(r.phrase || r.code)}</b><small>means ${esc(name(r.targetId))}</small></span>
+        <button class="btn ghost" data-forget="${esc(r.id)}" data-type="${esc(r.type)}">Forget</button></li>`).join("") || none("Nothing yet.");
   } catch (err) { failed("wanted", err); }
 };
 $("taught").onclick = async e => {
   const { forget, type } = e.target.dataset; if (!forget) return;
   e.target.disabled = true;
   try { await updateDoc(doc(db, "aliases", forget), type === "look" ? { ex: [] } : { off: true, count: 0 }); e.target.closest("li").remove(); }
-  catch (err) { e.target.disabled = false; e.target.textContent = "Failed, try again"; }
+  catch (err) { e.target.disabled = false; e.target.textContent = "Try again"; }
 };

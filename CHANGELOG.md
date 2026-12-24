@@ -1,5 +1,11 @@
 # Changelog
 
+## New look for the owner's page (2026-12-24)
+
+- `/admin.html` says how to use it at the top. Each job is one line that opens with a tap; a yellow number means
+  something waits for the owner. Everything on it does what it did before.
+- Updating products is three numbered steps. The lists under "Extra" load when their line is opened.
+
 ## New look for the shop app (2026-12-24)
 
 - For someone who has never used a phone: talk or tap a picture. Typing is a small box on the home page only.
