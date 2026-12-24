@@ -1,9 +1,12 @@
 import "./admin.css";
-import { arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
+import { arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { auth, db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } from "./db.js";
 import { sheetToProducts } from "./sheet.js";
 import { toDoc, docsToCSV, importPlan, confirmPrice, keepConfirmed, pricesToConfirm } from "./productDocs.js";
 import { groupAsked, weekOf } from "./asked.js";
+import { amountText, sortList } from "./buylist.js";
+import { closings, dayKey } from "./day.js";
+import { TRADES, monthOf, partnerTotals } from "./partners.js";
 import { WANT_LABEL } from "./nlu/quality.js";
 import { PRODUCTS } from "./products.js";
 import { phoneCode } from "./phone.js";
@@ -162,7 +165,9 @@ function fillSettings(shop) {
   $("setShop").value = shop.shopName || "";
   $("setUpi").value = shop.upiId || "";
   $("setUpiName").value = shop.upiName || "";
+  $("setBuyPhone").value = shop.buyPhone || "";
   $("setEmails").value = (shop.allowedEmails || []).join(", ");
+  $("rate").value = shop.partnerRate || "";
 }
 $("settings").onsubmit = async e => {
   e.preventDefault();
@@ -171,7 +176,7 @@ $("settings").onsubmit = async e => {
   if (!emails.includes(me)) emails.unshift(me); // never lock yourself out
   try {
     await updateDoc(doc(db, "settings", "shop"), {
-      shopName: $("setShop").value.trim(), upiId: $("setUpi").value.trim(), upiName: $("setUpiName").value.trim(), allowedEmails: emails,
+      shopName: $("setShop").value.trim(), upiId: $("setUpi").value.trim(), upiName: $("setUpiName").value.trim(), buyPhone: $("setBuyPhone").value.trim(), allowedEmails: emails,
     });
     $("setEmails").value = emails.join(", ");
     $("setMsg").textContent = "Saved ✓";
@@ -213,11 +218,12 @@ $("phones").onclick = async e => {
 };
 
 // ---- Customers and balances
-let stopCust = null;
+let stopCust = null, people = [];
 function watchCustomerList() {
   if (stopCust) return;
   stopCust = onSnapshot(collection(db, "customers"), snap => {
-    const cs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.balance || 0) - (a.balance || 0));
+    people = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const cs = people.filter(c => !c.partner || c.balance).sort((a, b) => (b.balance || 0) - (a.balance || 0));
     const due = cs.reduce((t, c) => t + Math.max(0, c.balance || 0), 0);
     $("custCount").textContent = due ? "₹" + Math.round(due).toLocaleString("en-IN") : "";
     $("customers").innerHTML = cs.map(c => `<li><span><b>${esc(c.nameTa || c.name)}</b><small>${c.nameTa && c.nameTa !== c.name ? esc(c.name) : ""}${c.lastAt ? " · " + esc(day(c.lastAt)) : ""}</small></span>
@@ -269,9 +275,9 @@ let stopOrders = null;
 function watchOrderList() {
   if (stopOrders) return;
   stopOrders = onSnapshot(query(collection(db, "reorder"), where("done", "==", false)), snap => {
-    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
+    const rows = sortList(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     count("orderCount", rows.length, true);
-    $("orders").innerHTML = rows.map(r => `<li><span><b>${esc(r.name)} ${esc(r.label || "")}</b><small>${esc(day(r.requestedAt))}</small></span>
+    $("orders").innerHTML = rows.map(r => `<li><span><b>${esc(r.name)} ${esc(r.label || "")}${r.qty > 0 ? ` × ${esc(amountText(r))}` : ""}</b><small>${esc(day(r.requestedAt))}${r.sentAt ? ` · sent to the wholesaler ${esc(day(r.sentAt))}` : ""}</small></span>
       <button class="btn" data-done="${esc(r.id)}">Bought</button></li>`).join("") || none("Nothing to buy.");
   }, err => failed("orders", err));
 }
@@ -279,6 +285,56 @@ $("orders").onclick = async e => {
   const id = e.target.dataset.done; if (!id) return;
   e.target.disabled = true;
   try { await updateDoc(doc(db, "reorder", id), { done: true }); } catch (err) { e.target.disabled = false; e.target.textContent = "Try again"; }
+};
+
+// ---- Each day's account: the night closes made in the shop app
+const rs = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+load.days = async () => {
+  try {
+    const snap = await getDocs(query(collection(db, "ledger"), where(documentId(), ">=", `close-${dayKey(Date.now() - 45 * 86400000)}`), where(documentId(), "<", "close-~")));
+    $("days").innerHTML = closings(snap.docs.map(d => ({ id: d.id, ...d.data() }))).map(c => {
+      const date = new Date(`${c.day}T12:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+      return `<li><span><b>${esc(date)} · ${rs(c.total)}</b><small>${esc(c.bills)} bills · cash ${rs(c.cash)} · UPI ${rs(c.upi)}${c.credit ? ` · credit ${rs(c.credit)}` : ""}${c.out ? ` · taken out ${rs(c.out)}` : ""}</small></span>
+        <b class="${c.diff ? "bad" : "good"}">${c.diff === 0 ? "✓ right" : c.diff < 0 ? `${rs(-c.diff)} short` : `${rs(c.diff)} extra`}</b></li>`;
+    }).join("") || none("No day closed yet.");
+  } catch (err) { failed("days", err); }
+};
+
+// ---- Plumbers and electricians: a month at a time. Paying writes a ledger entry; Undo writes a minus entry.
+let monthBack = 0, month = null, owed = [];
+load.partners = async () => {
+  month = monthOf(Date.now(), monthBack);
+  $("partMonth").textContent = new Date(month.from).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  $("partNewer").disabled = !monthBack;
+  const rate = +$("rate").value || 0;
+  try {
+    const all = async q => (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+    const [bills, paid] = await Promise.all([
+      all(query(collection(db, "bills"), where("at", ">=", month.from), where("at", "<", month.to))),
+      all(query(collection(db, "ledger"), where("month", "==", month.key)))]);
+    owed = partnerTotals(bills, paid, rate);
+    $("partners").innerHTML = owed.map(p => {
+      const who = people.find(c => c.id === p.id), t = who && TRADES[who.trade];
+      return `<li><span><b>${esc((who && (who.nameTa || who.name)) || p.name)}</b><small>${t ? esc(t.en) + " · " : ""}${p.bills} bill${p.bills === 1 ? "" : "s"} · sales ${rs(p.sales)}</small></span>` +
+        (!rate && !p.paid ? "" : `${p.paid ? `<small class="good">Paid ${rs(p.paid)} ✓</small>` : ""}${p.due ? `<b>${rs(p.due)}</b><button class="btn" data-pay="${esc(p.id)}">I paid this</button>` : p.paid ? `<button class="btn ghost" data-unpay="${esc(p.id)}">Undo</button>` : ""}`) + `</li>`;
+    }).join("") || none("Nobody sent a customer this month.");
+    $("partMsg").textContent = rate || !owed.length ? "" : "Enter your commission above to see what you owe.";
+  } catch (err) { failed("partners", err); }
+};
+$("partOlder").onclick = () => { monthBack++; load.partners(); };
+$("partNewer").onclick = () => { monthBack = Math.max(0, monthBack - 1); load.partners(); };
+$("partners").onclick = async e => {
+  const { pay, unpay } = e.target.dataset, p = owed.find(x => x.id === (pay || unpay)); if (!p) return;
+  e.target.disabled = true;
+  try {
+    await setDoc(doc(collection(db, "ledger")), { kind: "commission", customerId: p.id, name: p.name, month: month.key, amount: pay ? p.due : -p.paid, at: Date.now() });
+    await load.partners();
+  } catch (err) { e.target.disabled = false; e.target.textContent = "Try again"; }
+};
+$("rateForm").onsubmit = async e => {
+  e.preventDefault();
+  try { await updateDoc(doc(db, "settings", "shop"), { partnerRate: Math.min(50, Math.max(0, +$("rate").value || 0)) }); await load.partners(); $("partMsg").textContent = "Saved ✓"; }
+  catch (err) { $("partMsg").textContent = "Failed: " + (err.code || err.message); }
 };
 
 // ---- Prices typed at the counter, waiting for a yes

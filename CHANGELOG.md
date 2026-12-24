@@ -1,5 +1,21 @@
 # Changelog
 
+## Night close, buying list, partner tag (2026-12-24)
+
+- **Night close** ("இன்னைக்கு கணக்கு", or கணக்கு on the home page): the day's cash and UPI, what sold, and what the drawer
+  should have (morning change + cash + old credit paid − money taken out). One question: does it match? If not, she enters
+  what she counted and sees how much is short or extra, what to leave as change, and what to put away. A sale after
+  closing opens the day again. Pure sums in `src/day.js`; a shop day starts at 4 a.m.
+- **Buying list** ("10 எல்போ வாங்கணும்", "டேப் தீர்ந்துடுச்சு", or வாங்கணும் on the home page): the same `reorder` list the owner
+  sees. On its page the item alone is enough, also one we don't sell yet. One button opens WhatsApp with the list written out;
+  what was already sent isn't sent twice.
+- **Partner tag**: on the payment page, one optional tap (or "முருகன் அனுப்பினார்") saves who sent the customer with the bill.
+- Admin: Each day's account, Plumbers and electricians (sales by month, commission in %, I paid this), wholesaler's WhatsApp number.
+- "எல்போ தீர்ந்துடுச்சு" now asks which size, so the wholesaler gets a usable list.
+- No change to `firestore.rules`. A close is a `ledger` entry (`kind: "dayclose"`, id `close-<day>-<time>`), Undo a reversal;
+  commission paid is `kind: "commission"`; a partner is a `customers` doc with `partner: true`.
+- Tests: `tests/day.test.js`, `tests/buylist.test.js`, `tests/partners.test.js`, new phrases in `tests/utterances.json`.
+
 ## New look for the owner's page (2026-12-24)
 
 - `/admin.html` says how to use it at the top. Each job is one line that opens with a tap; a yellow number means

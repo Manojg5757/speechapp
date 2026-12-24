@@ -1,7 +1,7 @@
 /*
   The bill being made at the counter. Pure functions (tested in tests/bill.test.js);
   money is whole rupees. The open bill is kept on the phone (localStorage) so a reload
-  or a dropped call never loses it.
+  or a dropped call never loses it. { items, partner }: partner is who sent the customer.
 */
 import { r2, stepOf } from "./measure.js";
 
