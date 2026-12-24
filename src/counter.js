@@ -5,6 +5,7 @@ import { addLines, lineOf, loadBill, saveBill, setQty, totalOf } from "./bill.js
 import { closeBill, voidBill, ledgerEntry, reverseLedger, newCustomer, logMiss, watchCustomers, watchShop } from "./shop.js";
 import { line, sayLabel, speak, hasTamilVoice } from "./speak.js";
 import { productImage } from "./icons.js";
+import { sameItem } from "./search.js";
 
 /*
   The counter: voice → bill, payment, credit book, Undo.
@@ -93,7 +94,7 @@ export function addFromCard(it, vi) {
 }
 // A size chip was tapped: if we were waiting for a size, add it
 export function pickVariant(it, vi) {
-  if (!pending || pending.it !== it) return false;
+  if (!pending || !sameItem(pending.it, it)) return false;
   const qty = pending.qty; setPending(null);
   addItems([{ it, vi, qty, s: 100 }]);
   return true;
@@ -265,7 +266,7 @@ function openSheet(id) {
 function closeSheet() { $("sheet").hidden = true; awaiting = null; namePurpose = null; }
 
 // ---- Undo: one tap (or "தப்பு") takes back the last action
-function action(label, undoFn) {
+export function action(label, undoFn) {
   last = { label, undo: undoFn };
   $("undoText").textContent = label;
   $("undoBar").hidden = false;

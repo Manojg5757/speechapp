@@ -115,11 +115,13 @@ function nameScore(q, keys) {
 // ---- Index
 const list = x => (x == null ? [] : Array.isArray(x) ? x : [x]);
 const uniq = a => [...new Set(a.filter(Boolean))];
+export const hash = s => { let h = 5381; for (const ch of String(s)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 
-const build = products => products.map((p, i) => {
+const build = (products, words = []) => products.map((p, i) => {
   const names = list(p.n), tas = list(p.ta);
+  const taught = words.filter(w => w.targetId === (p.id || names[0])); // local names learned in the shop (learn.js)
   // "Rawl plug / gitti (pack)" counts as the full text and as each part, with or without the brackets
-  const all = [...names, ...tas, ...list(p.a)]
+  const all = [...names, ...tas, ...list(p.a), ...taught.map(w => w.phrase)]
     .flatMap(s => [s, s.replace(/\(.*?\)/g, " ")])
     .flatMap(s => [s, ...s.split(/\s+\/\s+|\s*[·;]\s*/)]);
   const vars = (p.v && p.v.length ? p.v : [{}]).map(v => {
@@ -130,15 +132,21 @@ const build = products => products.map((p, i) => {
       img: v.img || p.img || "", color: v.color || "", full, nums };
   });
   return {
-    i, id: p.id || "", sellCount: p.sellCount || 0, c: p.c, name: names[0], ta: tas[0] || "", names, tas, vars, img: p.img || "",
+    i, id: p.id || "", sub: p.sub || "", taught, sellCount: p.sellCount || 0, c: p.c, name: names[0], ta: tas[0] || "", names, tas, vars, img: p.img || "",
     multi: vars.length > 1,
     keys: uniq(all.map(s => stripSize(canon(s)))),
   };
 });
 
 // The product list in use: products.js for local dev, replaced by Firestore's list when it loads
+let source = PRODUCTS, words = [];
 export let ITEMS = build(PRODUCTS);
-export function setProducts(products) { ITEMS = build(products); }
+export function setProducts(products) { source = products; ITEMS = build(source, words); }
+export function setLearnedWords(list) { words = list; ITEMS = build(source, words); }
+// The list is rebuilt whenever something is learned or sold, so compare by id, not by object
+export const keyOf = it => it.id || it.name;
+export const sameItem = (a, b) => !!a && !!b && keyOf(a) === keyOf(b);
+export const findItem = id => ITEMS.find(it => keyOf(it) === id) || null;
 
 function matchVariant(qc, it) {
   if (!it.vars[0].label) return null;

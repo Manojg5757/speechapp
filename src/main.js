@@ -1,13 +1,15 @@
 import "./style.css";
 import { CATS, SHELVES } from "./products.js";
-import { ITEMS, search, topScore, setProducts } from "./search.js";
+import { ITEMS, findItem, keyOf, search, topScore, setLearnedWords, setProducts } from "./search.js";
 import { hasFirebase, onUser, signInQuietly, askToJoin, signOut, watchProducts, catchErrors, log } from "./db.js";
 import { phoneCode, deviceName } from "./phone.js";
 import { fromDoc } from "./productDocs.js";
 import { speak, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
 import { CREDITS } from "./credits.js";
-import { initCounter, startCounter, handleVoice, addFromCard, pickVariant, beep } from "./counter.js";
+import { action, feedback, initCounter, startCounter, handleVoice, addFromCard, pickVariant, beep } from "./counter.js";
+import { initCamera } from "./camera.js";
+import { learnCode, learnLook, learnWord, mostAsked, watchLearned } from "./learn.js";
 
 catchErrors();
 const $ = id => document.getElementById(id);
@@ -28,9 +30,33 @@ const priceRange = vs => {
 };
 const ICON_SAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>`;
 
+// ---- Teaching: a photo or a word the app didn't know, waiting for its product. The next
+// card shown gets a "this is it" button; one tap and the app knows it from then on.
+let teach = null; // { look, code, phrase, until }
+const teaching = () => (teach && Date.now() < teach.until ? teach : (teach = null));
+const askTeach = t => { teach = { ...t, until: Date.now() + 3 * 60000 }; };
+const teachBtn = () => {
+  const t = teaching(); if (!t) return "";
+  return `<button class="teach" id="teachBtn">✓ இதுதான் அது · This is it<small>${t.phrase ? `“${esc(t.phrase)}”` : "படத்தில் இருப்பது · the item in the photo"}</small></button>`;
+};
+function learnFrom(t, it, vi) {
+  const id = keyOf(it), vid = vi != null && it.multi ? it.vars[vi].id : null;
+  const undos = [learnLook(t.look, id), learnCode(t.code, id, vid), learnWord(t.phrase, id, vid)].filter(Boolean);
+  if (!undos.length) return;
+  feedback();
+  action(`நினைவில் வைத்தேன் · Learned: ${it.ta || it.name}`, () => undos.forEach(u => u()));
+}
+// Open one product's card (not a search)
+function showItem(it, vi) {
+  $("q").value = it.name + (vi != null && it.vars[vi].label ? " " + it.vars[vi].label : "");
+  lastSpoken = ""; picked = null; shown = { it, vi, s: 100, missing: "" };
+  $("best").innerHTML = bestCard(shown); $("list").innerHTML = ""; $("moreTitle").hidden = true;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 function bestCard(r) {
   const { it } = r, c = catOf(it.c), vi = picked ?? r.vi, v = vi != null ? it.vars[vi] : null;
-  const vs = it.vars, sameShelf = vs.every(x => x.s === vs[0].s);
+  const vs = it.vars, sameShelf = vs.every(x => x.s === vs[0].s), top = mostAsked(keyOf(it)); // ★ = asked for most
   const shelf = dash(v ? v.s : sameShelf ? vs[0].s : undefined);
   const onShelves = new Set(v ? [v.s] : vs.map(x => x.s));
   let strip = ""; for (let i = 1; i <= shelfCount(); i++) strip += `<span class="${onShelves.has(i) ? "on" : ""}">${i}</span>`;
@@ -44,7 +70,7 @@ function bestCard(r) {
    ${productImage(v ? v.img : it.img, "pic", v && v.color)}</div>
   ${r.missing && vi == null ? `<p class="miss"><b>${esc(r.missing.toUpperCase())}</b> இல்லை · not available. கீழே உள்ளவை · Available:</p>` : ""}
   ${it.multi ? `<div class="vars"><span class="k">வகை · Options${vi == null ? " — தேர்வு செய்யுங்கள் · pick one" : ""}</span><div class="vchips">${vs.map((x, i) =>
-    `<button class="vchip" data-vi="${i}" aria-pressed="${i === vi}"><span>${x.color ? `<i class="swatch" style="background:${x.color}"></i>` : ""}${esc(x.label)}</span><small>${rupee(x.p)}${x.b !== vs[0].b || x.s !== vs[0].s || i === 0 ? ` · S${dash(x.s)} B${dash(x.b)}` : ""}</small></button>`).join("")}</div></div>` : ""}
+    `<button class="vchip" data-vi="${i}" aria-pressed="${i === vi}"><span>${x.label && x.label === top ? "★ " : ""}${x.color ? `<i class="swatch" style="background:${x.color}"></i>` : ""}${esc(x.label)}</span><small>${rupee(x.p)}${x.b !== vs[0].b || x.s !== vs[0].s || i === 0 ? ` · S${dash(x.s)} B${dash(x.b)}` : ""}</small></button>`).join("")}</div></div>` : ""}
   <div class="loc">
    <div><span class="k">அலமாரி<br>Shelf</span><span class="v">${shelf}</span></div>
    <div><span class="k">பெட்டி<br>Box</span><span class="v">${v ? dash(v.b) : "—"}</span></div>
@@ -54,7 +80,7 @@ function bestCard(r) {
   <div class="strip" aria-hidden="true">${strip}</div>
   <div class="label-foot"><span class="note">${v ? (shelf === "—" ? "" : `Box ${dash(v.b)} on shelf ${v.s}`) : `${vs.length} options`}</span>
    <button class="say" id="sayBtn">${ICON_SAY}சொல்லு · Speak</button></div>
-  <button class="add-bill" id="addBill">+ பில்லில் சேர் <small>· Add to bill</small></button>
+  ${teachBtn()}<button class="add-bill" id="addBill">+ பில்லில் சேர் <small>· Add to bill</small></button>
  </article>`;
 }
 
@@ -105,6 +131,11 @@ function render(speakIt) {
 $("best").addEventListener("click", e => {
   if (!shown) return;
   if (e.target.closest("#sayBtn")) { say(shown, true); return; }
+  if (e.target.closest("#teachBtn")) {
+    const t = teaching(); teach = null;
+    if (t) learnFrom(t, shown.it, picked ?? shown.vi);
+    $("best").innerHTML = bestCard(shown); say(shown, true); return;
+  }
   if (e.target.closest("#addBill")) { addFromCard(shown.it, picked ?? shown.vi); return; }
   const b = e.target.closest(".vchip"); if (!b) return;
   picked = +b.dataset.vi;
@@ -125,11 +156,8 @@ $("chips").addEventListener("click", e => {
 $("list").addEventListener("click", e => {
   const r = e.target.closest(".row"); if (!r) return;
   const it = ITEMS[+r.dataset.i], vi = r.dataset.vi === "" ? null : +r.dataset.vi;
-  const label = vi != null ? it.vars[vi].label : "";
-  $("q").value = label ? `${it.name} ${label}` : it.name;
-  render(false);
-  if (shown) say(shown, true);
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  showItem(it, vi);
+  say(shown, true);
 });
 
 const tg = $("speakToggle");
@@ -175,6 +203,7 @@ function bestOf(alts) {
 micBtn.onclick = () => {
   if (listening) { try { rec && rec.stop(); } catch (e) {} return; }
   if (!SR) { fallback(); return; }
+  try { speechSynthesis.cancel(); } catch (e) {} // don't talk over her
   try {
     rec = new SR(); rec.lang = lang; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
     rec.onstart = () => {
@@ -205,6 +234,21 @@ micBtn.onclick = () => {
 };
 
 initCounter({ showProduct, listen: () => micBtn.click() });
+initCamera({
+  quiet: () => { try { speechSynthesis.cancel(); } catch (e) {} },
+  tick: feedback,
+  say: key => speakOn && sayLine(key),
+  picked: (it, vi, seen) => { showItem(it, vi); say(shown, true); if (seen) learnFrom(seen, it, vi); },
+  sayName: seen => { if (seen && (seen.look || seen.code)) askTeach(seen); micBtn.click(); },
+});
+
+// The product list changes under an open card (a sale, a new word learned): keep the card
+function redraw() {
+  if (!shown || !$("q").value.trim()) { render(false); return; }
+  const it = findItem(keyOf(shown.it)); if (!it) { render(false); return; }
+  shown = { ...shown, it }; $("best").innerHTML = bestCard(shown);
+}
+const learnStart = () => watchLearned(ws => { setLearnedWords(ws); redraw(); });
 
 $("credits").innerHTML = CREDITS.map(c =>
   `<li><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a> — ${esc(c.artist)}, ` +
@@ -215,7 +259,7 @@ $("credits").innerHTML = CREDITS.map(c =>
 const listNote = $("listNote");
 if (!hasFirebase) {
   $("q").value = "elbow"; render(false);
-  startCounter();
+  startCounter(); learnStart();
   listNote.textContent = "Sample products (no .env). Add the Firebase config to use the shop's list.";
 } else {
   setProducts([]); render(false);
@@ -239,7 +283,7 @@ if (!hasFirebase) {
   };
   let counterOn = false;
   const showProducts = u => {
-    if (!counterOn) { counterOn = true; startCounter(); }
+    if (!counterOn) { counterOn = true; startCounter(); learnStart(); }
     document.body.classList.remove("signed-out");
     $("signin").hidden = true;
     if (stopProducts) return;
@@ -247,7 +291,7 @@ if (!hasFirebase) {
     stopProducts = watchProducts((docs, fromCache) => {
       clearTimeout(retry);
       setProducts(docs.map(fromDoc).sort((a, b) => a.n.localeCompare(b.n)));
-      render(false);
+      redraw();
       listNote.textContent = docs.length
         ? `${docs.length} பொருட்கள் · ${docs.length} products${fromCache ? " · சேமித்தவை · saved copy" : ""}`
         : "பொருட்கள் இல்லை · No products yet — the owner adds them in admin.html";
@@ -294,7 +338,7 @@ if (!greeted && speakOn) {
   };
   const sayGreet = () => { if (greeted || !speakOn) return; const ta = hasTamilVoice(); speak(line(ta ? "ta" : "en", "greet"), ta, done); };
   // tapping the mic or a Speak button means she's already asking — don't talk over it
-  const onTap = e => { if (e.target.closest("#mic, #sayBtn, .vchip, .row")) done(); else sayGreet(); };
+  const onTap = e => { if (e.target.closest("#mic, #camBtn, #sayBtn, .vchip, .row")) done(); else sayGreet(); };
   addEventListener("pointerdown", onTap, true);
   voicesReady().then(sayGreet);
 }

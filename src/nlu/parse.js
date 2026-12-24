@@ -36,7 +36,7 @@ const PAY = {
   credit: K.credit,
 };
 // Words that carry no meaning here
-const NOISE = new Set(["சரி", "அம்மா", "ஓகே", "ok", "okay", "sari", "amma", "ரூபாய்", "ரூபா", "rupees", "rupee", "rs", "ரூ",
+export const NOISE = new Set(["சரி", "அம்மா", "ஓகே", "ok", "okay", "sari", "amma", "ரூபாய்", "ரூபா", "rupees", "rupee", "rs", "ரூ",
   "போடு", "podu", "குடு", "kudu", "குடுங்க", "கொடுங்க", "kudunga", "தாங்க", "thaanga", "வேணும்", "venum", "add", "சேர்", "பில்", "bill",
   "ஒரு", "the", "a", "and", "please", "இன்னொரு"]);
 const SPLIT = /\s*(?:,|\band\b|\bplus\b|அப்புறம்|appuram|aprom|apram|இன்னும்|innum|அதோட|மற்றும்)\s*/u;

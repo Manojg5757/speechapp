@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "firebase": "^13.3.0",
+    "onnxruntime-web": "1.31.1",
     "qrcode-generator": "^2.0.4"
   }
 }

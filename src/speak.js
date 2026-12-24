@@ -35,6 +35,8 @@ const LINES = {
     nothingToUndo: "எடுக்க எதுவும் இல்ல அம்மா.",
     notUnderstood: "அம்மா, புரியலை. மறுபடி சொல்லுங்க.",
     emptyBill: "பில்லில் இன்னும் எதுவும் இல்ல அம்மா.",
+    whichOne: "இதுல எது அம்மா? படத்தை தொடுங்க.",
+    sayItsName: "பெயர் சொல்லுங்க அம்மா, நான் தேடித் தரேன்.",
   },
   en: {
     greet: "Vanakkam amma! Ungalukku enna udhavi venum?",
@@ -62,6 +64,8 @@ const LINES = {
     nothingToUndo: "Nothing to take back, Amma.",
     notUnderstood: "Amma, I didn't get that. Please say it again.",
     emptyBill: "The bill is empty, Amma.",
+    whichOne: "Which of these is it, Amma? Tap the picture.",
+    sayItsName: "Say its name, Amma, and I will find it.",
   },
 };
 

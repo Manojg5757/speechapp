@@ -2,6 +2,7 @@
 const CACHE = __CACHE__;
 const FILES = __FILES__;
 const FONTS = "kadai-fonts";
+const VISION = "kadai-vision"; // the camera's model: fetched once, kept across app updates
 const FONT_CSS = __FONT_CSS__;
 
 // Best effort: keep the font too, so Tamil text looks the same offline
@@ -24,7 +25,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== FONTS).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== FONTS && k !== VISION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -44,6 +45,18 @@ self.addEventListener("fetch", e => {
   }
   // Everything else from other sites (Firebase, Google sign-in) goes straight to the network
   if (url.origin !== self.location.origin) return;
+
+  // The camera's model (its file names carry the version): keep it after the first download
+  if (url.pathname.includes("/vision/")) {
+    e.respondWith(caches.open(VISION).then(async c => {
+      const hit = await c.match(req, { ignoreVary: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) e.waitUntil(c.put(req, res.clone()).catch(() => {}));
+      return res;
+    }));
+    return;
+  }
 
   // The app's own files: from the phone first, so it opens instantly and offline
   e.respondWith((async () => {
