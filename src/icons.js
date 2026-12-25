@@ -35,13 +35,14 @@ export const ICONS = {
 
 const BASE = import.meta.env.BASE_URL;
 
-// img is a drawing name from ICONS, or a photo path inside public/ (e.g. "products/elbow.jpg")
+// img is a drawing name from ICONS, a photo path inside public/ (e.g. "products/elbow.jpg"), or a
+// small photo kept in the product itself (data:image/…): only signed-in phones get those
 export function productImage(img, cls, tape) {
   if (!img) return "";
   const style = tape ? ` style="--tape:${tape}"` : "";
   if (ICONS[img]) {
     return `<span class="${cls}"${style} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[img]}</svg></span>`;
   }
-  const src = /^(https?:)?\/\//.test(img) ? img : BASE + img.replace(/^\//, "");
+  const src = /^(https?:)?\/\/|^data:image\/(webp|jpeg|png);base64,[\w+/=]+$/.test(img) ? img : BASE + img.replace(/^\//, "");
   return `<span class="${cls} photo"${style}><img src="${src}" alt="" loading="lazy"></span>`;
 }

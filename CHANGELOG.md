@@ -1,5 +1,16 @@
 # Changelog
 
+## Electrical items from the Pressfit catalogue (2026-12-25, branch `electrical-list`)
+
+- The camera knows 79 more pictures: 26 are of items the shop already has, 53 of new ones. 11 new kinds in `src/types.json`
+  (junction box, casing, cable clip, cable tie, indicator, plate, capacitor, door bell…).
+- Items of one kind are told apart by their own catalogue picture (casing elbow or casing tee). Only its look (512 numbers) is in
+  `src/vision/base.json`; the supplier's pictures are not in this public repo.
+- The 53 products come in through the admin page's CSV import, with their pictures inside the product (`data:image/webp`). No prices: the
+  catalogue has none, so the counter asks the first time.
+- Fixed: the 6A and 6/16A sockets had no kind, so the camera could never show them; flexible cable counted as a hose.
+- When three items of one kind would fill the cards, another kind that is nearly as likely takes the third.
+
 ## Camera model 2: right answers, and "not in our shop" (2026-12-24, branch `camera-model`)
 
 - The old model (TinyCLIP 8M) was too weak: it always showed 3 cards, so a mouse became a bulb. The new one is
