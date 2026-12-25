@@ -2,7 +2,7 @@ import "./admin.css";
 import { arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { auth, db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } from "./db.js";
 import { sheetToProducts } from "./sheet.js";
-import { toDoc, docsToCSV, importPlan, confirmPrice, keepConfirmed, pricesToConfirm } from "./productDocs.js";
+import { toDoc, docsToCSV, importPlan, confirmPrice, keepConfirmed, keepPictures, addPictures, pricesToConfirm } from "./productDocs.js";
 import { groupAsked, weekOf } from "./asked.js";
 import { LOOKS } from "./vision/match.js";
 import { amountText, sortList } from "./buylist.js";
@@ -90,12 +90,14 @@ async function refresh() {
 }
 
 function preview(products, source) {
-  const docs = keepConfirmed(products.map(toDoc), current);
+  const pics = addPictures(products.filter(p => p.pics), current);
+  const docs = [...keepPictures(keepConfirmed(products.filter(p => !p.pics).map(toDoc), current), current), ...pics.docs];
   const dup = docs.length - new Set(docs.map(d => d.id)).size;
   pending = { docs, plan: importPlan(docs, current) };
   const { add, change, keep, missing } = pending.plan;
   $("planText").innerHTML = `<b>${esc(source)}</b> has ${docs.length} items: <b>${add.length} new</b>, <b>${change.length} changed</b>, ${keep.length} the same.` +
     (dup ? ` <span class="bad">${dup} have the same name as another item and will be joined with it.</span>` : "") +
+    (pics.unknown.length ? `<br><span class="bad">Only a picture, and not in the app, so left out: ${pics.unknown.slice(0, 8).map(esc).join(", ")}${pics.unknown.length > 8 ? "…" : ""}</span>` : "") +
     (missing.length ? `<br>${missing.length} are in the app but not in this file: ${missing.slice(0, 8).map(d => esc(d.name)).join(", ")}${missing.length > 8 ? "…" : ""}` : "");
   $("dropN").textContent = missing.length;
   $("drop").checked = false; $("drop").parentElement.hidden = !missing.length;

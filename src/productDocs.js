@@ -112,6 +112,36 @@ export function keepConfirmed(newDocs, oldDocs) {
     return out;
   }) } }));
 }
+// Sheet rows with only a picture: the product stays as it is and gets the picture (a row with a
+// size: only that size). Names that aren't in the app are listed, not added as empty products.
+export function addPictures(products, oldDocs) {
+  const old = new Map(oldDocs.map(d => [d.id, d])), docs = [], unknown = [];
+  for (const p of products) {
+    const id = productId(p.n), o = old.get(id);
+    if (!o) { unknown.push(p.n); continue; }
+    const { id: _, sellCount, updatedAt, lastSold, ...doc } = o;
+    doc.variants = (doc.variants || []).map(v => ({ ...v }));
+    for (const { v, img } of p.pics) {
+      if (!v) { doc.img = img; if (doc.variants.length === 1) delete doc.variants[0].img; continue; }
+      const size = doc.variants.find(x => x.label && canon(x.label) === canon(v));
+      if (size) size.img = img; else unknown.push(`${p.n} ${v}`);
+    }
+    docs.push({ id, doc });
+  }
+  return { docs, unknown };
+}
+// A sheet without pictures must not take away the ones already in the app
+const isPhoto = img => /^data:image\//.test(img || "");
+export function keepPictures(newDocs, oldDocs) {
+  const old = new Map(oldDocs.map(d => [d.id, d]));
+  const keep = (n, o) => (o && isPhoto(o.img) && !/[/.]/.test(n.img || "") ? { ...n, img: o.img } : n);
+  return newDocs.map(n => {
+    const o = old.get(n.id); if (!o) return n;
+    const sizes = new Map((o.variants || []).map(v => [v.id, v]));
+    return { ...n, doc: { ...keep(n.doc, o), variants: n.doc.variants.map(v => keep(v, sizes.get(v.id))) } };
+  });
+}
+
 // Prices waiting for the owner: [{ id, key, name, label, loose, price, at }], newest first
 export function pricesToConfirm(docs) {
   return docs.flatMap(d => Object.entries(d.lastSold || {}).filter(([, x]) => x && !x.ok && x.price > 0).map(([key, x]) => {

@@ -6,8 +6,14 @@
   (junction box, casing, cable clip, cable tie, indicator, plate, capacitor, door bell…).
 - Items of one kind are told apart by their own catalogue picture (casing elbow or casing tee). Only its look (512 numbers) is in
   `src/vision/base.json`; the supplier's pictures are not in this public repo.
-- The 53 products come in through the admin page's CSV import, with their pictures inside the product (`data:image/webp`). No prices: the
-  catalogue has none, so the counter asks the first time.
+- The 53 products come in through the admin page's CSV import, with their pictures inside the product (`data:image/webp`). The
+  catalogue has no prices, so they have dummy ones, marked `estimate` under "Price source" to find and replace later.
+- 40 more pictures from the owner: 31 are of items already in one of the lists (taught as a second picture, never added twice), 9 are new
+  products (2-pin plug, multi holder, connector, packing tape, night bulb, 2-pin socket, socket with switch, plug with cord, bed switch).
+  A product can now have several camera pictures: `<id>.png`, `<id>~2.png` for `make-base.py`.
+- CSV import: a row with only Product, Picture (and Size / type) gives that picture to a product already in the app and changes nothing
+  else. A later sheet without pictures no longer takes them away.
+- "2 pin plug" and "3 pin plug" are told apart, and the number is no longer taken for how many.
 - Fixed: the 6A and 6/16A sockets had no kind, so the camera could never show them; flexible cable counted as a hose.
 - When three items of one kind would fill the cards, another kind that is nearly as likely takes the third.
 

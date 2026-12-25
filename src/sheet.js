@@ -82,10 +82,14 @@ export function sheetToProducts(text) {
     };
     for (const k of EXTRA) { const x = k === "mp" || k === "qty" || k === "lp" ? num(get(r, k)) : get(r, k); if (x !== "" && x !== undefined) v[k] = x; }
     if (!p.img && img) p.img = img;
+    // a row with only a picture gives it to a product that is already there (src/productDocs.js addPictures)
+    if (img && Object.keys(COLS).every(k => ["product", "v", "img"].includes(k) || !get(r, k))) (p.pics ||= []).push({ v: v.v, img });
     p.v.push(v);
   }
   // a product with one row and no size is a plain product
   return [...byName.values()].map(p => {
+    if (p.pics && p.pics.length === p.v.length) return { n: p.n, pics: p.pics };
+    delete p.pics;
     if (!p.c) p.c = "hardware";
     if (p.v.length === 1 && !p.v[0].v) {
       const [v] = p.v; delete p.v;

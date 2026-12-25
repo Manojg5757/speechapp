@@ -5,7 +5,7 @@ the catalogue photos or the model change). Runs on the owner's PC, never on the 
   python export-model.py <folder with open_clip_model.safetensors> vision.onnx
   python make-base.py    <the same folder> vision.onnx [<folder of product pictures>]
 
-Product pictures are named <product id>.png. Only their looks (numbers) go in base.json: a
+Product pictures are named <product id>.png, or <product id>~2.png for more of the same product. Only their looks (numbers) go in base.json: a
 supplier's pictures are not ours to publish. Left out, the looks already there are kept.
 
 A different model gives different numbers: raise VERSION, and the looks taught with the
@@ -55,7 +55,7 @@ OUT = ROOT + "/src/vision/base.json"
 items = sorted(glob.glob(own + "/*.png")) if own else []
 b64 = lambda b: base64.b64encode(b).decode()
 small = lambda v: b64(np.round(v / abs(v).max(-1, keepdims=True) * 127).astype("int8").tobytes())
-if items: kept = {"itemIds": [os.path.basename(f)[:-4] for f in items], "items": small(unit(np.array([look(Image.open(f)) for f in items]) - mean))}
+if items: kept = {"itemIds": [os.path.basename(f)[:-4].split("~")[0] for f in items], "items": small(unit(np.array([look(Image.open(f)) for f in items]) - mean))}
 else: old = json.load(open(OUT)); kept = {k: old[k] for k in ("itemIds", "items") if k in old}
 json.dump({"version": VERSION, "dim": clean.shape[1], "mean": b64(mean.astype("<f4").tobytes()),
            "types": [t["key"] for t in TYPES for _ in t["say"]], "text": small(words([p for t in TYPES for p in t["say"]])),

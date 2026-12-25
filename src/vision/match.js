@@ -8,7 +8,7 @@ import BASE from "./base.json";
   things get similar looks. We compare with:
     1. looks learned in this shop (each time someone taps the right card): strongest
     2. words ("a pvc pipe elbow"), and the catalogue photos the app ships with
-    3. the picture of that very product in a supplier's catalogue, where there is one:
+    3. pictures of that very product (a supplier's catalogue…), where there are any:
        tells a conduit elbow from a casing elbow
     4. words for things no hardware shop sells ("a computer mouse"). If the photo is
        nearer to those, or no item is clearly nearer, it is not a shop item.
@@ -22,7 +22,8 @@ export function unit(v) { let s = 0; for (const x of v) s += x * x; s = Math.sqr
 export const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 
 const MEAN = new Float32Array(bytes(BASE.mean).buffer), TEXT = rows(BASE.text), PHOTOS = rows(BASE.photos);
-const OWN = new Map(rows(BASE.items || "").map((r, i) => [BASE.itemIds[i], r])); // product id → its catalogue picture's look
+const OWN = new Map(); // product id → looks of its own pictures
+rows(BASE.items || "").forEach((r, i) => OWN.set(BASE.itemIds[i], [...(OWN.get(BASE.itemIds[i]) || []), r]));
 const RE = TYPES.map(t => ({ key: t.key, re: new RegExp(t.re, "i") }));
 
 // The look with what every photo has in common taken away: makes different parts differ
@@ -44,7 +45,7 @@ export const SURE = 0.6;      // a learned look this close is almost always the 
 export const SAME = 0.97;     // the same photo again: nothing new to learn
 const CLEAR = 0.012;          // how much nearer an item must be than every "not a shop item" word
 const PHOTO = 0.1;            // how much a likeness to a catalogue photo adds
-const OWN_PIC = 0.15;         // the same, for the product's own catalogue picture
+const OWN_PIC = 0.15;         // the same, for the product's own pictures
 const CLOSE = 0.03;           // another kind this near to the third card is shown instead of a third one alike
 const extra = (likeness, w) => w * Math.max(0, likeness - 0.2);
 
@@ -58,7 +59,7 @@ export function rankPhoto(raw, items, looks = new Map()) {
   PHOTOS.forEach((p, i) => { const k = BASE.photoTypes[i]; like[k] = Math.max(like[k] ?? -1, dot(q, p)); });
   const list = items.map(it => {
     const k = typeOf(it), best = Math.max(-1, ...(looks.get(it.id || it.name) || []).map(l => dot(q, l)));
-    const own = OWN.has(it.id) ? dot(q, OWN.get(it.id)) : -1;
+    const own = Math.max(-1, ...(OWN.get(it.id) || []).map(l => dot(q, l)));
     const guess = k ? type[k] + Math.max(extra(like[k] ?? -1, PHOTO), extra(own, OWN_PIC)) : -1;
     const learned = best >= SURE;
     return { it, s: learned ? 1 + best : guess + extra(best, PHOTO), learned };

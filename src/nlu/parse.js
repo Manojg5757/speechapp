@@ -1,4 +1,4 @@
-import { canon, isNum, search, sim, stripSize, UNITS } from "../search.js";
+import { canon, isNum, search, sim, stripSize, UNITS, isPin } from "../search.js";
 import { soundKey } from "./translit.js";
 import { splitQuality } from "./quality.js";
 import { amountsIn, convert, r2 } from "../measure.js";
@@ -140,7 +140,7 @@ function item(seg) {
   const isInt = w => /^\d+$/.test(w);
   const unitAfter = i => UNITS.has(tk[i + 1]);
   let qty = null, rest = [...tk];
-  if (isInt(tk[0]) && !unitAfter(0) && tk.length > 1) { qty = +tk[0]; rest = tk.slice(1); }
+  if (isInt(tk[0]) && !unitAfter(0) && !isPin(tk[1]) && tk.length > 1) { qty = +tk[0]; rest = tk.slice(1); }
   else if (isInt(tk[tk.length - 1]) && tk.length > 1) {
     // "எல்போ 2": two elbows, unless 2 is one of the elbow's sizes and no size was said
     const n = tk[tk.length - 1], without = tk.slice(0, -1).join(" ");

@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PRODUCTS } from "../src/products.js";
 import { search, setProducts } from "../src/search.js";
 import { sheetToProducts } from "../src/sheet.js";
-import { docsToCSV, fromDoc, importPlan, toDoc } from "../src/productDocs.js";
+import { parse } from "../src/nlu/parse.js";
+import { addPictures, docsToCSV, fromDoc, importPlan, keepPictures, toDoc } from "../src/productDocs.js";
 
 const docsOf = products => products.map(toDoc).map(({ id, doc }) => ({ id, ...doc }));
 const top = q => { const r = search(q)[0]; return r && [r.it.name, r.vi, r.missing]; };
@@ -116,4 +117,43 @@ describe("import plan", () => {
     expect(plan.change).toHaveLength(0);
     expect(plan.keep).toHaveLength(PRODUCTS.length);
   });
+});
+
+describe("pictures from a sheet", () => {
+  const PIC = "data:image/webp;base64,AAAA", PIC2 = "data:image/webp;base64,BBBB";
+  const shop = () => docsOf([
+    { n: "MCB", ta: "எம்சிபி", c: "electrical", img: "mcb", u: "piece", v: [{ v: "16A Single Pole", p: 260 }, { v: "32A Double Pole (DP)", p: 800 }] },
+    { n: "Ceiling Rose", c: "electrical", img: "rose", p: 50, u: "piece" }]).map(d => ({ ...d, sellCount: 4, lastSold: { x: 1 } }));
+  const read = rows => sheetToProducts(["Product,Size / type,Price,Picture", ...rows].join("\n"));
+  it("a row with only a picture changes only the picture", () => {
+    const old = shop(), { docs, unknown } = addPictures(read([`MCB,,,"${PIC}"`, `MCB,32A Double Pole (DP),,"${PIC2}"`, `Ceiling Rose,,,"${PIC}"`]), old);
+    expect(unknown).toEqual([]);
+    const mcb = docs[0].doc;
+    expect(mcb.img).toBe(PIC); expect(mcb.variants.map(v => v.img)).toEqual([undefined, PIC2]);
+    expect({ ...mcb, img: "mcb", variants: mcb.variants.map(({ img, ...v }) => v) }).toEqual((({ id, sellCount, lastSold, ...d }) => d)(old[0]));
+    expect(fromDoc({ id: "ceiling-rose", ...docs[1].doc })).toMatchObject({ img: PIC, p: 50 });
+    expect(old[0].img).toBe("mcb"); // what is on the screen is not touched before "Import"
+    expect(importPlan(docs, docs.map(d => ({ id: d.id, ...d.doc }))).keep).toHaveLength(2); // a second import: nothing to do
+  });
+  it("lists names and sizes that aren't in the app instead of adding empty products", () => {
+    const r = addPictures(read([`Old Name,,,"${PIC}"`, `MCB,99A,,"${PIC}"`]), shop());
+    expect(r.unknown).toEqual(["Old Name", "MCB 99A"]); expect(r.docs.map(d => d.id)).toEqual(["mcb"]);
+  });
+  it("a row with a price is an ordinary row", () => expect(read([`Hook,,10,"${PIC}"`])[0]).toMatchObject({ n: "Hook", p: 10, img: PIC }));
+  it("a later sheet without pictures keeps them, one with a new picture replaces them", () => {
+    const old = docsOf([{ n: "Ceiling Rose", c: "electrical", img: PIC, p: 50 }]), again = img => keepPictures([toDoc({ n: "Ceiling Rose", c: "electrical", img, p: 60 })], old)[0].doc;
+    expect(again("rose")).toMatchObject({ img: PIC }); expect(again(undefined).img).toBe(PIC);
+    expect(again(PIC2).img).toBe(PIC2); expect(again("products/x.jpg").img).toBe("products/x.jpg");
+    expect(again("rose").variants[0].price).toBe(60);
+  });
+});
+
+describe("2 pin or 3 pin", () => {
+  beforeEach(() => setProducts([{ n: "3-Pin Plug Top", a: ["plug", "பிளக்"], p: 50 }, { n: "2-Pin Plug Top", ta: "டூ பின் பிளக்", a: ["two pin plug"], p: 20 },
+    { n: "Socket 6A 3-Pin", a: ["socket"], p: 110 }, { n: "2-Pin Socket", p: 40 }].map(p => ({ id: p.n, ...p }))));
+  it.each([["2 pin plug", "2-Pin Plug Top"], ["3 pin plug", "3-Pin Plug Top"], ["மூணு பின் பிளக்", "3-Pin Plug Top"], ["3 pin socket", "Socket 6A 3-Pin"], ["two pin socket", "2-Pin Socket"], ["plug", "3-Pin Plug Top"]])("%s", (q, n) => {
+    expect(search(q)[0]).toMatchObject({ safe: true, it: { name: n } });
+    expect(parse([q]).items[0]).toMatchObject({ qty: 1, it: { name: n } }); // the number is not how many
+  });
+  it("how many still works", () => expect(parse(["ரெண்டு 3 pin plug"]).items[0]).toMatchObject({ qty: 2, it: { name: "3-Pin Plug Top" } }));
 });

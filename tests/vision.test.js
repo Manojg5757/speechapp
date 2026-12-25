@@ -50,8 +50,8 @@ describe("camera finder", () => {
     expect(rankPhoto(words("bulb"), []).inShop).toBe(false); // an empty shop doesn't crash
   });
   // A raw model output that is exactly one product's picture in the supplier's catalogue
-  const own = id => {
-    const i = BASE.itemIds.indexOf(id), all = new Int8Array(Uint8Array.from(atob(BASE.items), c => c.charCodeAt(0)).buffer);
+  const own = (id, last) => {
+    const i = last ? BASE.itemIds.lastIndexOf(id) : BASE.itemIds.indexOf(id), all = new Int8Array(Uint8Array.from(atob(BASE.items), c => c.charCodeAt(0)).buffer);
     const p = Array.from(all.subarray(i * BASE.dim, (i + 1) * BASE.dim)), n = Math.hypot(...p);
     return Float32Array.from(p, (x, k) => (x / n) * 0.6 + mean[k]);
   };
@@ -59,6 +59,12 @@ describe("camera finder", () => {
   it("tells products of one kind apart by their catalogue pictures", () => {
     const items = shop([["casing-elbow", "Casing Elbow"], ["casing-tee", "Casing Tee"], ["casing-internal-bend", "Casing Internal Bend"], ["mcb", "MCB"], ["isolator", "Isolator"], ["mini-mcb", "Mini MCB"]]);
     for (const { id } of items) expect(rankPhoto(own(id), items).list[0].it.id, id).toBe(id);
+  });
+  it("knows a product by any of its pictures", () => {
+    const items = shop([["mcb", "MCB"], ["isolator", "Isolator"], ["mini-mcb", "Mini MCB"], ["rccb-40a-30ma-double-pole", "RCCB 40A"]]);
+    for (const { id } of items.filter(x => BASE.itemIds.indexOf(x.id) !== BASE.itemIds.lastIndexOf(x.id)))
+      for (const last of [false, true]) expect(rankPhoto(own(id, last), items).list[0].it.id, id).toBe(id);
+    expect(BASE.itemIds.filter(x => x === "mcb")).toHaveLength(3);
   });
   it("shows another kind that is nearly as likely, not a third one alike", () => {
     const items = shop([["a", "Socket A"], ["b", "Socket B"], ["c", "Socket C"], ["d", "Modular Switch"]]);

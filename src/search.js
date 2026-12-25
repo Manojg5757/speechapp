@@ -122,6 +122,9 @@ function isSafe(q, keys) {
   return !!q && keys.some(k => k === q || (" " + k).includes(" " + q) || (" " + q + " ").includes(" " + k + " ")
     || ([...k].length >= 6 && [...q].length >= 6 && sim(q, k) >= 0.78));
 }
+// "2 pin plug" is not a 3-pin plug: the number belongs to the name, though stripSize() drops it
+export const isPin = t => /^(pins?|பின்)$/.test(t || "");
+const pinsIn = c => c.split(" ").filter((t, i, a) => isNum(t) && isPin(a[i + 1]));
 const singular = q => q.replace(/\b([a-z]{2,}[^s\s])s\b/g, "$1"); // "20 pipes"
 
 // ---- Pipe sizes: farm pipe is asked for in inches and its fittings are marked in mm.
@@ -189,7 +192,7 @@ const build = (products, words = []) => {
   return {
     i, id: p.id || "", sub: p.sub || "", taught, sellCount: p.sellCount || 0, c: p.c, name: names[0], ta: tas[0] || "", names, tas, vars, img: p.img || "",
     multi: vars.length > 1, own: ` ${canon(names[0])} ${canon(tas[0] || "")} `,
-    keys: uniq(all.map(s => stripSize(canon(s)))),
+    keys: uniq(all.map(s => stripSize(canon(s)))), pins: uniq(all.flatMap(s => pinsIn(canon(s)))),
   };
  });
 };
@@ -234,7 +237,7 @@ export function search(query, cat = "all") {
   if (!qc) return ITEMS.filter(it => cat === "all" || it.c === cat).map(it => ({ it, vi: it.multi ? null : 0, s: 0, missing: "", safe: true }));
   const qn = stripSize(qc), score = (q, keys) => { const one = singular(q); return Math.max(nameScore(q, keys), one !== q ? nameScore(one, keys) : 0); };
   const safeFor = (q, keys) => isSafe(q, keys) || isSafe(singular(q), keys);
-  const out = [];
+  const out = [], pin = pinsIn(qc)[0];
   for (const it of ITEMS) {
     if (cat !== "all" && it.c !== cat) continue;
     const vm = matchVariant(qc, it);
@@ -248,8 +251,13 @@ export function search(query, cat = "all") {
       if (sizesIn(qc).some(z => it.vars.some(v => v.has.includes(`${z.n} ${z.u}`)))) missing = ""; // several have it: she picks
     }
     const said = vm && it.vars[vm.vi].eq && sizesIn(vm.k).length && !canon(it.vars[vm.vi].label).includes(vm.k) ? it.vars[vm.vi].eq : "";
+    let noPin = "";
+    if (pin && it.pins.includes(pin)) { // "3 pin socket" → "Socket 6A 3-Pin"
+      noPin = qn.split(" ").filter(t => !isPin(t)).join(" ");
+      s = Math.max(s, noPin ? score(noPin, it.keys) : 0) + 5;
+    } else if (pin && it.pins.length) s -= 15;
     if (s < 38) continue;
-    const safe = (vm && !rest) || safeFor(qn, it.keys) || (!!vm && safeFor(rest, it.keys));
+    const safe = (vm && !rest) || safeFor(qn, it.keys) || (!!vm && safeFor(rest, it.keys)) || safeFor(noPin, it.keys);
     out.push({ it, vi: vm ? vm.vi : it.multi ? null : 0, s, missing, safe, said });
   }
   // the same score: first the one whose own name has the word ("bend" → Long Bend, not elbow's "L bend"), then the best seller
