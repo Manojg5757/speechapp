@@ -1,5 +1,6 @@
-import { collection, doc, increment, onSnapshot, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
+import { collection, doc, documentId, increment, onSnapshot, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
 import { db, hasFirebase, log } from "./db.js";
+import { closeId, dayKey } from "./day.js";
 
 /*
   Everything the counter writes. Each action is one batch with ids made on the phone,
@@ -27,12 +28,23 @@ export function newCustomer(name) {
   return c;
 }
 
+// Someone who sends customers (partners.js): a new name, or a person already in the list
+export function newPartner(name, trade) {
+  const c = newCustomer(name);
+  makePartner(c, trade);
+  return c;
+}
+export function makePartner(c, trade) {
+  Object.assign(c, { partner: true, trade: c.trade || trade || "other" });
+  if (hasFirebase) { const b = writeBatch(db); b.set(doc(db, "customers", c.id), { partner: true, trade: c.trade }, { merge: true }); send(b, "partner"); }
+}
+
 // Loose metres come off the coil they were cut from; 10 m or 2 kg counts as one sale
 const stockOf = x => ({ id: x.stockId || x.variantId, qty: Math.round(x.qty * (x.stockPer || 1) * 1000) / 1000 });
 const soldCount = x => (x.unit ? 1 : x.qty);
 
 // Sale: bill + stock down + stock moves + sell counts (+ credit entry and balance)
-export function closeBill(items, payMode, customer) {
+export function closeBill(items, payMode, customer, partner) {
   const total = items.reduce((t, x) => t + x.amount, 0);
   const billId = hasFirebase ? newId("bills") : "local-" + Date.now();
   const ledgerId = payMode === "credit" && customer ? (hasFirebase ? newId("ledger") : "l-" + Date.now()) : null;
@@ -40,7 +52,8 @@ export function closeBill(items, payMode, customer) {
     const b = writeBatch(db), at = Date.now();
     b.set(doc(db, "bills", billId), {
       items: items.map(({ variantId, productId, name, label, qty, unitPrice, amount, unit }) => ({ variantId, productId, name, label, qty, unitPrice, amount, ...(unit ? { unit } : {}) })),
-      total, priceMode: "walkin", payMode, customerId: customer ? customer.id : null, status: "closed", at, createdAt: serverTimestamp(),
+      total, priceMode: "walkin", payMode, customerId: customer ? customer.id : null,
+      ...(partner ? { partnerId: partner.id, partnerName: partner.name } : {}), status: "closed", at, createdAt: serverTimestamp(),
     });
     for (const x of items) {
       const s = stockOf(x);
@@ -99,23 +112,34 @@ export function reverseLedger(entry) {
 }
 
 // ---- Stock said out loud. rows: [{ id (variant or product id), productId, name, label, qty }]
-let openOrders = new Map(); // things already on the "to order" list
-export function watchOrders() {
-  if (!hasFirebase) return;
-  onSnapshot(query(collection(db, "reorder"), where("done", "==", false)), s => (openOrders = new Map(s.docs.map(d => [d.id, d.data()]))),
+let openOrders = new Map(), onOrders = () => {}; // the buying list
+const ordersNow = () => [...openOrders].map(([id, d]) => ({ id, ...d }));
+export function watchOrders(cb) {
+  onOrders = cb || onOrders;
+  if (!hasFirebase) { onOrders(ordersNow()); return; }
+  onSnapshot(query(collection(db, "reorder"), where("done", "==", false)), s => { openOrders = new Map(s.docs.map(d => [d.id, d.data()])); onOrders(ordersNow()); },
     e => log("warn", "orders: " + e.code));
 }
-// "டேப் தீர்ந்துடுச்சு" → on the owner's "to order" list. Returns its Undo.
-export function ranOut(rows) {
-  const fresh = rows.filter(r => !openOrders.has(r.id)), at = Date.now();
-  const put = (list, done) => {
-    if (!hasFirebase || !list.length) return;
-    const b = writeBatch(db);
-    list.forEach(r => b.set(doc(db, "reorder", r.id), { name: r.name, label: r.label || "", productId: r.productId, source: "voice", requestedAt: at, done, notified: false }, { merge: true }));
-    send(b, "ran out");
-  };
-  put(fresh, false);
-  return () => put(fresh, true);
+// changes: [[id, fields]]. Without Firebase (local dev) the list lives in memory.
+function putOrders(changes, what) {
+  if (!changes.length) return;
+  if (hasFirebase) { const b = writeBatch(db); changes.forEach(([id, data]) => b.set(doc(db, "reorder", id), data, { merge: true })); send(b, what); return; }
+  for (const [id, data] of changes) { const d = { ...openOrders.get(id), ...data }; d.done ? openOrders.delete(id) : openOrders.set(id, d); }
+  onOrders(ordersNow());
+}
+const back = id => { const d = openOrders.get(id); return d ? { qty: d.qty || 0, unit: d.unit || "", sentAt: d.sentAt || 0, requestedAt: d.requestedAt || 0, done: false } : { done: true }; };
+// "டேப் தீர்ந்துடுச்சு", "10 எல்போ வாங்கணும்" → on the buying list. Said again with a number: the new number counts.
+// Returns its Undo.
+export function toBuy(rows) {
+  const at = Date.now(), news = rows.filter(r => !openOrders.has(r.id) || (r.qty > 0 && r.qty !== openOrders.get(r.id).qty)), before = news.map(r => [r.id, back(r.id)]);
+  putOrders(news.map(r => [r.id, { name: r.name, label: r.label || "", productId: r.productId || "", qty: r.qty || 0, unit: r.unit || "", source: "voice", requestedAt: at, sentAt: 0, done: false, notified: false }]), "to buy");
+  return () => putOrders(before, "undo to buy");
+}
+// One change to things on the list (how many, bought, sent). Returns its Undo.
+export function changeOrders(ids, data) {
+  const before = ids.map(id => [id, back(id)]);
+  putOrders(ids.map(id => [id, data]), "buying list");
+  return () => putOrders(before, "undo buying list");
 }
 // "20 பைப் வந்துச்சு" → stock up, and off the "to order" list. Returns its Undo.
 export function stockCame(rows) {
@@ -133,6 +157,27 @@ export function stockCame(rows) {
   };
   put(1, "arrival");
   return () => put(-1, "undo");
+}
+
+// ---- The night close (day.js). Everything since the day began, live: works offline from the phone's copy.
+export function watchDay(from, cb) {
+  if (!hasFirebase) { cb({ bills: [], ledger: [], closes: [], saved: false }); return () => {}; }
+  const got = {}, rows = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+  const part = (k, q) => onSnapshot(q, s => { got[k] = rows(s); got[k + "Saved"] = s.metadata.fromCache; if (got.bills && got.ledger && got.closes) cb({ ...got, saved: got.billsSaved || got.ledgerSaved }); },
+    e => log("warn", `day ${k}: ${e.code}`));
+  const stops = [
+    part("bills", query(collection(db, "bills"), where("at", ">=", from))),
+    part("ledger", query(collection(db, "ledger"), where("at", ">=", from))),
+    part("closes", query(collection(db, "ledger"), where(documentId(), ">=", `close-${dayKey(from - 45 * 86400000)}`), where(documentId(), "<", "close-~"))),
+  ];
+  return () => stops.forEach(f => f());
+}
+// Written once; Undo adds a reversal. Returns { rec, undo }.
+export function saveClose(data) {
+  const at = Date.now(), id = closeId(at), rec = { kind: "dayclose", day: dayKey(at), at, ...data };
+  const put = (docId, d) => { if (!hasFirebase) return; const b = writeBatch(db); b.set(doc(db, "ledger", docId), d); send(b, "day close"); };
+  put(id, rec);
+  return { rec: { id, ...rec }, undo: () => put(id + "-undo", { kind: "reversal", reversedId: id, amount: 0, at: Date.now() }) };
 }
 
 // Asked for, but not in the shop (or not in that size): the owner's weekly list (asked.js)

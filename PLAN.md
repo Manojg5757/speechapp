@@ -254,7 +254,7 @@ then **stop for the owner to test on her phone**.
 ### Phase 3 — Stock (4–5 days)
 - [ ] Each sale decrements stock; `arrival` increments it; admin can set `minQty`.
 - [ ] Below `minQty` → `reorder` doc (auto); `outOfStock` intent → `reorder` doc (voice).
-- [ ] "ஆர்டர் லிஸ்ட்" reads the pending reorder list aloud.
+- [x] Buying list page: add by voice, quantities, one button to WhatsApp (Dec 2026).
 - **Done when:** selling past the minimum adds the item to the reorder list automatically.
 
 ### Phase 4 — Owner notifications & day summary (2 days)
@@ -263,7 +263,7 @@ then **stop for the owner to test on her phone**.
 - [ ] `.github/workflows/daily-summary.yml` cron `30 15 * * *` (21:00 IST) +
       `workflow_dispatch`. A second job runs hourly during shop hours and sends any new
       reorders with `notified: false`, then sets them to true. GitHub cron can run a few minutes late; that's fine.
-- [ ] `summary` intent: she hears the same numbers in the app.
+- [x] She hears and sees the same numbers in the app: the night close, `src/day.js` (Dec 2026).
 - **Done when:** the owner gets a correct Telegram summary at night.
 
 ### Phase 5 — Learning & polish (3 days)

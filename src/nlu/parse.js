@@ -6,7 +6,7 @@ import { amountsIn, convert, r2 } from "../measure.js";
 /*
   parse(alternatives, ctx) → what she meant. Pure: no DOM, no Firestore (PLAN.md §6).
 
-  ctx = { inBill, awaiting: null | "payMode" | "name", customers: [{ id, name, nameTa, aliases, balance }] }
+  ctx = { inBill, awaiting: null | "payMode" | "name" | "price" | "partner" | "buy", customers: [{ id, name, nameTa, aliases, balance }], partners: [the same] }
 
   Result: { intent, score (0..1), text, ... }
     undo                                      "தப்பு"
@@ -22,6 +22,10 @@ import { amountsIn, convert, r2 } from "../measure.js";
     outOfStock  { items }                     "டேப் தீர்ந்துடுச்சு", "tape is finished"
     arrival     { items }                     "20 பைப் வந்துச்சு", "20 pipes came"
     price       { price }                     answer to "விலை எவ்வளவு?"
+    dayClose                                  "இன்னைக்கு கணக்கு", "close the day"
+    buy         { items }                     "10 எல்போ வாங்கணும்"; on the list's own page just "10 எல்போ". An item we don't sell has free: true
+    buyList                                   "வாங்கற லிஸ்ட்"
+    sentBy      { name, customer? }           "பிளம்பர் முருகன் அனுப்பினார்" (with a bill open)
   An item: { it, vi, qty, saidQty, loose, s, safe, said, missing, want: ["good"], extra: ["…"], alts }
     none                                      nothing understood (→ misses)
 */
@@ -36,6 +40,12 @@ const K = {
   payment: ["குடுத்த*", "கொடுத்த*", "கட்டின*", "கட்டிட்ட*", "கட்டிட்டா*", "வரவு", "ஜமா", "kuduth*", "koduth*", "kattin*", "kattit*", "paid", "varavu", "jama"],
   out: ["தீர்ந்த*", "தீந்த*", "தீர்ந்து*", "முடிஞ்ச*", "முடிஞ்சு*", "முடிந்த*", "காலி*", "இல்ல", "இல்லை", "out of stock", "finished", "over", "empty", "theernth*", "theendh*", "mudinj*", "kaali*", "illa", "illai"], // not "இல்லையா?": that's a question
   came: ["ஸ்டாக் வந்த*", "வந்துச்சு*", "வந்துடுச்சு*", "வந்தது*", "வந்தாச்சு*", "வந்திருக்கு*", "வந்துருக்கு*", "வந்திச்சு*", "came", "arrived", "received", "vanth*", "vandh*", "vanduch*"],
+  day: ["இன்னை* கணக்கு*", "இன்னி* கணக்கு*", "இன்று கணக்கு*", "இன்றை* கணக்கு*", "இன்னை* மொத்தம்*", "இன்னை* வியாபாரம்*", "இன்னை* விற்பனை*", "நாள் கணக்கு*", "கணக்கு முடி*", "கணக்கு பாரு*", "கணக்கு பார்*", "கணக்கு காட்டு*",
+    "கடை மூடு*", "கடையை மூடு*", "கடை சாத்து*", "கடையை சாத்து*", "innai* kanak*", "inni* kanak*", "kanakku mudi*", "kadai moodu*", "kadai mudu*",
+    "today's account*", "today account*", "todays account*", "today's sale*", "today sale*", "todays sale*", "today's total", "today total", "todays total", "today's cash", "close the day", "day close", "night close", "close the shop", "close shop"],
+  buy: ["வாங்கணு*", "வாங்கனு*", "வாங்க வேண்*", "வாங்கவேண்*", "ஆர்டர்*", "vaanganu*", "vanganu*", "need to buy", "have to buy", "must buy", "to buy", "buy", "order"],
+  list: ["லிஸ்ட்*", "list", "buying"],
+  sentBy: ["அனுப்பின*", "அனுப்புன*", "அனுப்பிச்ச*", "அனுப்பி வெச்ச*", "அனுப்பி வச்ச*", "anuppin*", "anupin*", "anuppun*", "sent by", "sent"],
   balance: ["எவ்வளவு", "எவ்ளோ", "எவ்வளோ", "evlo", "evvalavu", "balance", "பாக்கி", "baaki", "bakki"],
 };
 const PAY = {
@@ -43,6 +53,8 @@ const PAY = {
   upi: ["upi", "யுபிஐ", "யூபிஐ", "gpay", "ஜிபே", "ஜி பே", "google pay", "phonepe", "போன்பே", "போன் பே", "paytm", "scan", "ஸ்கேன்*"],
   credit: K.credit,
 };
+const TRADE = ["பிளம்பர்*", "பிளம்ப*", "எலக்ட்ரீசிய*", "எலக்ட்ரிசிய*", "மெக்கானிக்*", "plumber*", "electrician*", "mechanic*"];
+const SHOW = new Set(["என்ன", "காட்டு", "காட்டுங்க", "பாரு", "பார்க்கணும்", "அனுப்பு", "அனுப்புங்க", "வாங்கற", "வாங்குற", "வாங்கும்", "show", "me", "my", "open", "send", "see", "what", "to", "enna", "kaattu", "vaangara"]);
 // Words that carry no meaning here
 export const NOISE = new Set(["சரி", "அம்மா", "ஓகே", "ok", "okay", "sari", "amma", "ரூபாய்", "ரூபா", "rupees", "rupee", "rs", "ரூ",
   "போடு", "podu", "குடு", "kudu", "குடுங்க", "கொடுங்க", "kudunga", "தாங்க", "thaanga", "வேணும்", "venum", "add", "சேர்", "பில்", "bill",
@@ -161,6 +173,15 @@ function segments(text) {
   return out.filter(Boolean);
 }
 
+// "teflon tape 20 wall putty 5": a list is also said with the number after each item
+function numbersLast(text) {
+  const tk = canon(text, { keepQty: true }).split(" "), count = i => /^\d+$/.test(tk[i]) && !UNITS.has(tk[i + 1]);
+  if (isNum(tk[0]) || !count(tk.length - 1)) return [text];
+  const out = [[]];
+  tk.forEach((w, i) => { out.at(-1).push(w); if (count(i) && i < tk.length - 1 && (!isNum(tk[i + 1]) || UNITS.has(tk[i + 2]))) out.push([]); });
+  return out.map(x => x.join(" "));
+}
+
 export function parseOne(text, ctx = {}) {
   const tokens = words(text);
   const base = { text };
@@ -178,12 +199,35 @@ export function parseOne(text, ctx = {}) {
     if (name) { const m = matchCustomer(name, ctx.customers); return { ...base, intent: "name", name, customer: m && m.c, score: m ? 0.9 : 0.85 }; }
   }
 
+  if (ctx.awaiting === "partner" && !hit(tokens, K.undo)) {
+    const name = nameWords(tokens, K.sentBy, TRADE), m = name && matchCustomer(name, ctx.partners);
+    if (name) return { ...base, intent: "name", name, customer: m && m.c, score: m ? 0.9 : 0.85 };
+  }
+
   if (ctx.awaiting === "price" && !hit(tokens, K.undo)) {
     const price = amountOf(text);
     if (price) return { ...base, intent: "price", price, score: 0.95 };
   }
 
   if (hit(tokens, K.undo)) return { ...base, intent: "undo", score: 0.95 };
+  if (hit(tokens, K.day)) return { ...base, intent: "dayClose", score: 0.95 };
+
+  // Who sent this customer
+  if (ctx.inBill && hit(tokens, K.sentBy)) {
+    const name = nameWords(tokens, K.sentBy, TRADE), m = name && matchCustomer(name, ctx.partners);
+    return { ...base, intent: "sentBy", name, customer: m && m.c, score: 0.9 };
+  }
+
+  // The buying list: "10 எல்போ வாங்கணும்". On the list's own page the item alone is enough.
+  if ((ctx.awaiting === "buy" || hit(tokens, K.buy) || hit(tokens, K.list)) && !hit(tokens, K.came)) {
+    const parts = text.split(SPLIT).map(p => strip(strip(strip(words(p), K.buy), K.list), K.out).filter(w => !SHOW.has(w) && !NOISE.has(w)).join(" ")).filter(Boolean);
+    if (!parts.length) return { ...base, intent: "buyList", score: 0.9 };
+    if (ctx.awaiting === "buy" || hit(tokens, K.buy)) {
+      const items = parts.flatMap(numbersLast).flatMap(segments).map(item).filter(x => x && /\p{L}/u.test(x.q)).map(x => (x.it && x.safe && x.s >= 60 && !x.missing && !(x.extra || []).length ? x : { ...x, it: null, free: true }));
+      if (items.length) return { ...base, intent: "buy", items, score: 0.9 };
+      if (ctx.awaiting === "buy") return { ...base, intent: "none", score: 0.1 };
+    }
+  }
 
   const pm = payModeOf(tokens);
   if (ctx.inBill && (hit(tokens, K.closeBill) || (pm && tokens.length <= 3)))

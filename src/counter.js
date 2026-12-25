@@ -2,12 +2,16 @@ import "./counter.css";
 import qrcode from "qrcode-generator";
 import { parse, matchCustomer, ASK } from "./nlu/parse.js";
 import { addLines, lineOf, loadBill, saveBill, setPrice, setQty, stepFor, totalOf, unpriced } from "./bill.js";
-import { closeBill, voidBill, ledgerEntry, reverseLedger, newCustomer, logAsked, logMiss, ranOut, stockCame, watchCustomers, watchOrders, watchShop } from "./shop.js";
+import { closeBill, voidBill, ledgerEntry, reverseLedger, newCustomer, logAsked, logMiss, makePartner, newPartner, stockCame, toBuy, watchCustomers, watchOrders, watchShop } from "./shop.js";
 import { line, sayAmount, sayLabel, speak, hasTamilVoice } from "./speak.js";
 import { productImage } from "./icons.js";
 import { keyOf, sameItem, sizeIn } from "./search.js";
 import { countAsked, nameOnly } from "./learn.js";
 import { addPage, syncPages } from "./pages.js";
+import { freeRow } from "./buylist.js";
+import { initBuy, openBuy, setOrders, toBuyCount } from "./buy-page.js";
+import { initDay, openDay } from "./day-page.js";
+import { TRADES } from "./partners.js";
 
 /*
   The counter: voice → bill, payment, credit book, Undo.
@@ -43,16 +47,16 @@ export function initCounter(h) {
     feedback();
   });
   $("trayClear").onclick = () => {
-    const before = bill.items;
+    const before = bill;
     setItems([]);
-    action("பில் அழிச்சாச்சு", () => setItems(before));
+    action("பில் அழிச்சாச்சு", () => setItems(before.items, before.partner));
   };
   $("trayOpen").onclick = () => openBill(!billOpen());
   $("trayBack").onclick = () => openBill(false);
   $("trayDone").onclick = () => closeBillFlow();
   document.querySelectorAll("[data-pay]").forEach(b => (b.onclick = () => finish(b.dataset.pay)));
   $("upiPaid").onclick = () => completeSale("upi");
-  $("sheetBack").onclick = () => closeSheet();
+  $("sheetBack").onclick = () => (sheetParent ? toParent() : closeSheet());
   $("undoBtn").onclick = () => undo();
   $("nameInput").addEventListener("input", () => renderNames($("nameInput").value));
   $("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); pickTypedName(); } });
@@ -64,14 +68,30 @@ export function initCounter(h) {
   $("padKeys").addEventListener("click", e => {
     const k = e.target.closest("[data-k]"); if (!k) return;
     const d = k.dataset.k;
-    if (d === "ok") { padDone(+$("padShow").dataset.n); return; }
+    if (d === "ok") { if ($("padShow").dataset.n) padDone(+$("padShow").dataset.n); return; }
     const n = $("padShow").dataset.n || "";
     showPad(d === "del" ? n.slice(0, -1) : (n + d).replace(/^0+(?=\d)/, "").slice(0, 6));
   });
   $("padMic").onclick = () => hooks.listen && hooks.listen();
+  // Who sent this customer: one optional tap on the payment page
+  $("whoBtn").onclick = () => openPartner("", askPayAgain);
+  $("whoNobody").onclick = () => { bill.partner = null; saveBill(bill); toParent(); };
+  $("tradeBtns").addEventListener("click", e => {
+    const b = e.target.closest("[data-trade]"), n = $("nameInput").value.trim(); if (!b || !n) return;
+    const c = newPartner(n, b.dataset.trade);
+    if (!customers.includes(c)) customers = [...customers, c];
+    setPartner(c);
+  });
+  $("jobBuy").onclick = () => openBuy(true);
+  $("jobDay").onclick = () => openDay(true);
+  const ui = { openSheet, closeSheet, openPad, action, feedback, say, esc, rupee, inBill, openBuy, toBuyCount, listen: () => hooks.listen && hooks.listen(),
+    wait: x => (awaiting = x), ta: () => lang() === "ta", shop: () => shop, heard: alts => handleVoice(alts, "typed"),
+    sayAll: (...lines) => { const l = lang(); speak(lines.filter(Boolean).map(([k, ...a]) => line(l, k, ...a)).join(" "), l === "ta"); } };
+  initBuy(ui); initDay(ui);
   $("nameOk").onclick = () => { const n = $("nameInput").value.trim(); if (n) chosen(addCustomer(n)); };
   addPage(billOpen, () => openBill(false));
   addPage(() => !$("sheet").hidden, closeSheet);
+  addPage(() => !$("sheet").hidden && !!sheetParent, toParent); // number keys or names opened from another page: Back goes there
   renderTray();
 }
 
@@ -79,7 +99,7 @@ export function initCounter(h) {
 export function startCounter() {
   watchCustomers(cs => { customers = cs; if (!$("namePanel").hidden) renderNames($("nameInput").value); });
   watchShop(s => (shop = s || {}));
-  watchOrders();
+  watchOrders(setOrders);
 }
 
 // ---- Voice. Returns null when handled here, or { text } for the finder to show.
@@ -89,20 +109,26 @@ export function handleVoice(alts, src = "voice") {
     if (vi != null) { hooks.showItem && hooks.showItem(it, vi); pickVariant(it, vi); return { done: true }; }
   }
   setPending(null); // a new request ends any "which size?" question
-  const r = parse(alts, { inBill: inBill(), awaiting, customers });
+  const r = parse(alts, { inBill: inBill(), awaiting, customers, partners: customers.filter(c => c.partner) });
   countWanted(r);
   const unlisted = (r.intent === "find" || r.intent === "none") && r.items && r.items.length && !r.items.some(x => x.it && x.safe) && r.items.some(x => nameOnly(x.q)); // "45" alone is not a product
   if (unlisted && awaiting !== "name") return notInList(r.items, r.text, alts, src);
   if (r.score < ASK && r.intent !== "find" && r.intent !== "addToBill") {
     if (awaiting === "name" && alts[0]) { $("nameInput").value = alts[0]; renderNames(alts[0]); return null; }
+    if (awaiting === "partner" && alts[0]) { $("nameInput").value = alts[0]; renderNames(alts[0]); return null; }
     logMiss(alts[0], alts, src);
     say("notUnderstood");
+    if (awaiting === "buy") return null;
     return { text: alts[0] || "", miss: true };
   }
   switch (r.intent) {
     case "undo": undo(); return null;
     case "price": padDone(r.price); return null;
-    case "outOfStock": stockOut(r.items); return null;
+    case "outOfStock": buy(r.items); return null;
+    case "buy": buy(r.items); return null;
+    case "buyList": openBuy(true); return null;
+    case "dayClose": openDay(true); return null;
+    case "sentBy": r.customer ? setPartner(r.customer) : openPartner(r.name, $("payPanel").hidden ? null : askPayAgain); return null;
     case "arrival": arrived(r.items); return null;
     case "addToBill": {
       const ok = r.items.filter(x => x.it && x.safe), no = r.items.filter(x => !ok.includes(x));
@@ -112,7 +138,8 @@ export function handleVoice(alts, src = "voice") {
     }
     case "closeBill": r.payMode ? finish(r.payMode) : closeBillFlow(); return null;
     case "payMode": finish(r.payMode); return null;
-    case "name": r.customer ? chosen(r.customer) : askNew(r.name); return null;
+    case "name": if (awaiting === "partner") { r.customer ? setPartner(r.customer) : openPartner(r.name, sheetParent); return null; }
+      r.customer ? chosen(r.customer) : askNew(r.name); return null;
     case "credit": case "payment":
       if (r.customer) ledger(r.intent, r.customer, r.amount);
       else { namePurpose = { kind: r.intent, amount: r.amount }; askNew(r.name); }
@@ -157,7 +184,7 @@ export function pickVariant(it, vi) {
 }
 
 // ---- Bill
-function setItems(items) { bill = { items }; saveBill(bill); renderTray(); }
+function setItems(items, partner = bill.partner) { bill = items.length ? { items, partner: partner || null } : { items }; saveBill(bill); renderTray(); }
 
 function addItems(items, unknown = []) {
   // a word we don't know ("wire brush" is not a wire): show the card, don't put it on the bill
@@ -191,16 +218,17 @@ function addItems(items, unknown = []) {
 }
 
 // ---- Prices: something without one is asked for once, then remembered as "last sold at"
-let padThen = null;
-function openPad(q, then, purpose) {
-  openSheet("padPanel");
-  awaiting = purpose; padThen = then;
+let padThen = null, padZero = false;
+// zero: 0 is an answer too ("nothing taken out"). back: the page to return to
+function openPad(q, then, purpose, { zero = false, back = null } = {}) {
+  openSheet("padPanel", back);
+  awaiting = purpose; padThen = then; padZero = zero;
   $("padQ").innerHTML = q; $("padUnit").textContent = purpose === "price" ? "₹" : "";
   showPad("");
 }
 function showPad(n) { $("padShow").dataset.n = n; $("padShow").textContent = n || "0"; }
 function padDone(n) {
-  const f = padThen; if (!f || !(n > 0)) return;
+  const f = padThen; if (!f || !(n > 0 || (padZero && n === 0))) return;
   closeSheet(); f(n);
 }
 function askPrice(l, then) {
@@ -223,12 +251,22 @@ const priced = then => { const l = unpriced(bill.items); if (l) { askPrice(l, th
 // ---- Stock said out loud
 const rowOf = (it, vi, qty) => { const v = vi != null ? it.vars[vi] : it.multi ? null : it.vars[0]; return { id: (v && v.id) || keyOf(it), productId: keyOf(it), name: it.name, label: v ? v.label : "", qty }; };
 const whatOf = (it, vi, qty) => describe({ qty: qty || "", ta: it.ta, name: it.name, label: vi != null ? it.vars[vi].label : "", vta: vi != null ? it.vars[vi].ta : "" });
-function stockOut(items) {
-  const back = ranOut(items.map(x => rowOf(x.it, x.vi)));
-  const what = items.map(x => whatOf(x.it, x.vi)).join(", ");
-  feedback(); say("ranOut", what);
-  action(`வாங்கணும்: ${what}`, back);
+// "டேப் தீர்ந்துடுச்சு", "10 எல்போ வாங்கணும்": on the buying list, with the size when there are several
+function buy(items, onPage = !$("buyPanel").hidden) {
+  const i = items.findIndex(x => !x.free && x.it.multi && x.vi == null);
+  if (i >= 0) {
+    const x = items[i]; closeSheet();
+    setPending({ it: x.it, then: vi => { if (onPage && hooks.goHome) hooks.goHome(); buy(items.map(y => (y === x ? { ...x, vi } : y)), onPage); } });
+    hooks.showItem && hooks.showItem(x.it, null); say("whichSize", nameOf(x.it)); return;
+  }
+  const rows = items.map(x => (x.free ? freeRow(x) : { ...rowOf(x.it, x.vi, x.saidQty ? x.qty : 0), unit: x.loose ? "m" : byOf(x) }));
+  const what = items.map(x => (x.free ? `${x.saidQty ? x.qty + " " : ""}${x.q}` : describe({ qty: x.saidQty ? x.qty : "", unit: x.loose ? "m" : byOf(x), ta: x.it.ta, name: x.it.name, label: x.it.vars[x.vi ?? 0].label, vta: x.it.vars[x.vi ?? 0].ta }))).join(", ");
+  const back = toBuy(rows);
+  feedback(); say("toBuy", what);
+  if (onPage) openBuy();
+  action(`வாங்கணும்: ${what}`, back, onPage ? openBuy : null);
 }
+const byOf = x => { const by = x.it.vars[x.vi ?? 0].by; return x.saidQty && by && by !== "coil" ? by : ""; };
 function arrived(items, done = []) {
   const [x, ...rest] = items;
   if (!x) {
@@ -271,10 +309,37 @@ function closeBillFlow() {
   if (!inBill()) { say("emptyBill"); return; }
   if (!priced(closeBillFlow)) return;
   const total = totalOf(bill.items);
+  showPay(total);
+  say("askPay", total);
+}
+function showPay(total) {
   openSheet("payPanel");
   $("payTotal").textContent = rupee(total);
-  awaiting = "payMode";
-  say("askPay", total);
+  awaiting = "payMode"; renderWho();
+}
+const askPayAgain = () => showPay(totalOf(bill.items));
+
+// ---- Who sent this customer (a plumber, an electrician…): saved with the bill
+function renderWho() {
+  const p = bill.partner;
+  $("whoBtn").classList.toggle("on", !!p);
+  $("whoText").innerHTML = p ? `அனுப்பியவர்: ${esc(p.nameTa || p.name)}<small>Sent by ${esc(p.name)} · tap to change</small>` : "யாராவது அனுப்பினாங்களா?<small>Did a plumber or electrician send them?</small>";
+}
+function openPartner(prefill, back) {
+  openSheet("namePanel", back);
+  awaiting = "partner"; namePurpose = { kind: "partner" };
+  $("nameInput").value = prefill || "";
+  renderNames(prefill || "");
+  if (prefill) say("newPartner", prefill); else say("askPartner");
+}
+function setPartner(c) {
+  if (!c.partner) makePartner(c);
+  const back = sheetParent, before = bill.partner || null, put = p => { bill.partner = p; saveBill(bill); renderWho(); };
+  put({ id: c.id, name: c.name, ...(c.nameTa ? { nameTa: c.nameTa } : {}) });
+  if (back) toParent(); else if (!$("namePanel").hidden) closeSheet();
+  const pay = !$("sheet").hidden && !$("payPanel").hidden;
+  feedback(); say("sentBy", nameOf(c));
+  action(`அனுப்பியவர்: ${c.nameTa || c.name}`, () => put(before), pay ? askPayAgain : null);
 }
 
 function finish(mode) {
@@ -300,9 +365,9 @@ function finish(mode) {
 }
 
 function completeSale(mode, customer) {
-  const items = bill.items, total = totalOf(items);
+  const { items, partner } = bill, total = totalOf(items);
   if (!items.length || !priced(() => completeSale(mode, customer))) return;
-  const sale = closeBill(items, mode, customer);
+  const sale = closeBill(items, mode, customer, partner);
   setItems([]);
   closeSheet();
   feedback();
@@ -314,7 +379,7 @@ function completeSale(mode, customer) {
   action(`பில் ${rupee(total)} ${modeWord(mode)}${customer ? " · " + customer.name : ""}`, () => {
     voidBill(sale);
     if (customer) bumpLocal(customer, -total);
-    setItems(addLines(bill.items, items)); // back in the tray, to close it the right way
+    setItems(addLines(bill.items, items), bill.partner || partner); // back in the tray, to close it the right way
   });
 }
 
@@ -338,6 +403,7 @@ function addCustomer(name) {
 }
 
 function chosen(c) {
+  if (namePurpose && namePurpose.kind === "partner") { setPartner(c); return; }
   const p = namePurpose; namePurpose = null; awaiting = null;
   if (!p || p.kind === "sale") completeSale("credit", c);
   else ledger(p.kind, c, p.amount);
@@ -358,19 +424,26 @@ function askNew(name) {
 function pickTypedName() {
   const n = $("nameInput").value.trim(); if (!n) return;
   const m = matchCustomer(n, customers);
-  if (m && m.s >= 0.9) chosen(m.c); else { $("nameOk").hidden = false; }
+  if (m && m.s >= 0.9) chosen(m.c); else renderNames(n);
 }
 function renderNames(q) {
   q = (q || "").trim();
+  const sent = !!namePurpose && namePurpose.kind === "partner"; // who sent them, or whose credit?
+  $("nameQ").innerHTML = sent ? "யார் அனுப்பினாங்க?<small>Who sent this customer?</small>" : "யார் பெயர்ல கடன்?<small>Whose credit?</small>";
+  $("whoNobody").hidden = !sent || !bill.partner;
   const list = q
     ? customers.map(c => ({ c, m: matchCustomer(q, [c]) })).filter(x => x.m || x.c.name.toLowerCase().includes(q.toLowerCase())).map(x => x.c)
-    : [...customers].sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+    : customers.filter(c => (sent ? c.partner : !c.partner || c.balance > 0)).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
   $("nameChips").innerHTML = list.slice(0, 8).map(c =>
-    `<button data-cid="${esc(c.id)}">${esc(c.nameTa || c.name)}<small>${c.nameTa && c.nameTa !== c.name ? esc(c.name) + " · " : ""}பாக்கி ${rupee(c.balance || 0)}</small></button>`).join("");
+    `<button data-cid="${esc(c.id)}">${esc(c.nameTa || c.name)}<small>${c.nameTa && c.nameTa !== c.name ? esc(c.name) + " · " : ""}${sent ? (c.partner ? tradeOf(c) : "") : `பாக்கி ${rupee(c.balance || 0)}`}</small></button>`).join("");
   const exact = q && list.some(c => [c.name, c.nameTa].filter(Boolean).some(n => n.toLowerCase() === q.toLowerCase()));
-  $("nameOk").hidden = !q || exact;
+  $("nameOk").hidden = sent || !q || exact;
+  $("trades").hidden = !sent || !q || (exact && list.some(c => c.partner));
+  $("tradeQ").innerHTML = `${esc(q)}: என்ன வேலை?<small>New name. What work do they do?</small>`;
   $("nameOkText").textContent = q ? `${q} (புது பெயர் · New name)` : "";
 }
+
+const tradeOf = c => { const t = TRADES[c.trade] || TRADES.other; return `${t.ta} · ${t.en}`; };
 
 function openChoice(c, amount) {
   openSheet("choicePanel");
@@ -381,16 +454,29 @@ function openChoice(c, amount) {
   say("creditOrPayment", nameOf(c), amount);
 }
 
-// ---- Sheets
-function openSheet(id) {
+// ---- Sheets. parent: opens the page this one came from, for Back
+let sheetParent = null;
+function openSheet(id, parent = null) {
   $("sheet").hidden = false; document.body.classList.add("sheet-open"); openBill(false);
-  for (const p of ["payPanel", "upiPanel", "namePanel", "choicePanel", "padPanel"]) $(p).hidden = p !== id;
+  for (const p of ["payPanel", "upiPanel", "namePanel", "choicePanel", "padPanel", "dayPanel", "buyPanel"]) $(p).hidden = p !== id;
+  sheetParent = parent; awaiting = null; $("sheet").scrollTop = 0;
 }
-function closeSheet() { $("sheet").hidden = true; document.body.classList.remove("sheet-open"); syncPages(); awaiting = null; namePurpose = null; padThen = null; }
+function toParent() { const open = sheetParent; closeSheet(); if (open) open(); }
+function closeSheet() {
+  $("sheet").hidden = true; $("buyPanel").hidden = true; $("dayPanel").hidden = true; document.body.classList.remove("sheet-open");
+  syncPages(); awaiting = null; namePurpose = null; padThen = null; sheetParent = null;
+}
+// The mic is blocked: put the cursor in this page's own box, if it has one
+export function typeHere() {
+  if ($("sheet").hidden) return false;
+  const box = ["nameInput", "buyInput"].map($).find(x => x.offsetParent); if (box) box.focus();
+  return true;
+}
 
 // ---- Undo: one tap (or "தப்பு") takes back the last action
-export function action(label, undoFn) {
-  last = { label, undo: undoFn };
+// after: the page to stay on once it is taken back
+export function action(label, undoFn, after = null) {
+  last = { label, undo: undoFn, after };
   $("undoText").textContent = label;
   $("undoBar").hidden = false;
   clearTimeout(undoTimer);
@@ -402,6 +488,7 @@ function undo() {
   const l = last; last = null;
   l.undo();
   closeSheet();
+  if (l.after) l.after();
   say("undone");
 }
 

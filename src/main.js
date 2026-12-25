@@ -8,7 +8,7 @@ import { goesWith, noteOf } from "./advice.js";
 import { speak, speakNext, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
 import { CREDITS } from "./credits.js";
-import { action, billIds, feedback, initCounter, startCounter, handleVoice, addFromCard, pickVariant, beep } from "./counter.js";
+import { action, billIds, feedback, initCounter, startCounter, handleVoice, addFromCard, pickVariant, beep, typeHere } from "./counter.js";
 import { initCamera } from "./camera.js";
 import { addPage, startPages, syncPages } from "./pages.js";
 import { learnCode, learnLook, learnWord, mostAsked, watchLearned } from "./learn.js";
@@ -234,6 +234,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 // Didn't work: say what to do next. Only when there is no mic at all does the keyboard open.
 function fallback(msg) {
   setMic(false);
+  if (!msg && typeHere()) return;
   if (!msg && onItem()) goHome();
   setHint(msg || "இங்க பேச முடியல. பொருள் பெயரை எழுதுங்க, இல்ல படத்தை தொடுங்க.<small>The mic is blocked. Type the name or tap a picture.</small>");
   if (!msg) $("q").focus();
@@ -278,7 +279,7 @@ micBtn.onclick = () => {
 document.querySelectorAll("[data-ic]").forEach(i => (i.innerHTML = productImage(i.dataset.ic, "drawing")));
 $("homeBtn").onclick = goHome;
 addPage(onItem, goHome); // first, so Back closes the bill or a question before it leaves the item
-initCounter({ showItem: showForCounter, listen: () => micBtn.click() });
+initCounter({ showItem: showForCounter, goHome, listen: () => micBtn.click() });
 initCamera({
   quiet: () => { try { speechSynthesis.cancel(); } catch (e) {} },
   tick: feedback,

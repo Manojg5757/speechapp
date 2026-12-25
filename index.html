@@ -21,6 +21,9 @@
   <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5.5 12h.01M18.5 12h.01" stroke-width="2.6" stroke-linecap="round"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 7h2v2h-2zM13 7h1.500M13 9.500h1.500M9.5 12h1.500M13 12h1.500M11 18.500h2"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6M5 18h14"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 4h3l2.300 10.500h10.200L20.500 7.500H6.300"/><circle cx="9" cy="19" r="1.600"/><circle cx="17" cy="19" r="1.600"/></symbol>
+  <symbol id="i-sum" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4.500" y="3" width="15" height="18" rx="2.500"/><path d="M8 7h8M8.300 12h.01M12 12h.01M15.700 12h.01M8.300 16.500h.01M12 16.500h.01M15.700 16.500h.01" stroke-width="2.400"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6M7.500 6.500h9"/></symbol>
 </svg>
 
 <div class="wrap">
@@ -50,6 +53,12 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="எழுதித் தேட · Type" aria-label="Product name">
     <button id="clear" aria-label="Clear">✕</button>
+  </div>
+
+  <!-- The shop's own two jobs: what to buy, and the night close -->
+  <div class="jobs">
+    <button id="jobBuy"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>வாங்கணும்<small>To buy</small></span><b class="jobs-n" id="jobsCount" hidden></b></button>
+    <button id="jobDay"><svg class="ic" aria-hidden="true"><use href="#i-sum"/></svg><span>கணக்கு<small>Today's cash</small></span></button>
   </div>
 
   <section id="best"></section>
@@ -90,6 +99,7 @@
         <button class="pay upi" data-pay="upi"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span>ஜிபே<small>UPI, GPay, PhonePe</small></span></button>
         <button class="pay credit" data-pay="credit"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span>கடன்<small>Credit</small></span></button>
       </div>
+      <button class="who" id="whoBtn"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span id="whoText"></span></button>
     </div>
     <div id="upiPanel" hidden>
       <p class="sheet-total"><span>ஜிபே · UPI</span><b id="upiTotal">₹0</b></p>
@@ -104,6 +114,15 @@
         <button class="name-mic" id="nameMic" aria-label="Say the name"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
       </div>
       <div class="name-chips" id="nameChips"></div>
+      <div id="trades" hidden>
+        <p class="sheet-q" id="tradeQ"></p>
+        <div class="trades" id="tradeBtns">
+          <button data-trade="plumber"><i data-ic="tap"></i>பிளம்பர்<small>Plumber</small></button>
+          <button data-trade="electrician"><i data-ic="bulb"></i>கரண்ட் வேலை<small>Electrician</small></button>
+          <button data-trade="other"><i data-ic="screw"></i>மற்றவர்<small>Other</small></button>
+        </div>
+      </div>
+      <button class="big-other" id="whoNobody" hidden>யாரும் அனுப்பல<small>Nobody sent them</small></button>
       <button class="big-ok" id="nameOk" hidden>✓ <span id="nameOkText"></span></button>
     </div>
     <div id="choicePanel" hidden>
@@ -123,6 +142,18 @@
         <button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok" aria-label="OK">✓</button>
       </div>
       <button class="pad-mic" id="padMic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>சொல்லுங்க<small>Say it</small></span></button>
+    </div>
+    <!-- The night close: filled in by src/day-page.js -->
+    <div id="dayPanel" hidden></div>
+    <!-- The buying list: src/buy-page.js -->
+    <div id="buyPanel" hidden>
+      <p class="sheet-q">வாங்க வேண்டியது<small>Things to buy</small></p>
+      <ul class="tray-items b-list" id="buyList"></ul>
+      <input id="buyInput" type="text" autocomplete="off" enterkeyhint="done" placeholder="எழுதி சேர்க்க · Type to add" aria-label="Item to buy">
+      <div class="b-bar">
+        <button class="pad-mic" id="buyMic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span class="idle">பேசுங்க<small>Speak</small></span><span class="live">சொல்லுங்க<small>Listening</small></span></button>
+        <button class="b-send" id="buySend"><span id="buySendText"></span></button>
+      </div>
     </div>
   </div>
 </div>

@@ -58,9 +58,9 @@
       </div>
     </details>
     <details class="card" name="adm" id="secOrders">
-      <summary><i aria-hidden="true">🛒</i><span>Things to buy<small>Items that ran out</small></span><b class="count" id="orderCount"></b></summary>
+      <summary><i aria-hidden="true">🛒</i><span>Things to buy<small>Your mom's buying list</small></span><b class="count" id="orderCount"></b></summary>
       <div class="in">
-        <p>Your mom told the app that these ran out. Press <b>Bought</b> to take one off the list.</p>
+        <p>Your mom put these on the buying list. In the shop app, one button sends it to the wholesaler on WhatsApp. Press <b>Bought</b> to take one off.</p>
         <ul id="orders" class="rows"></ul>
       </div>
     </details>
@@ -70,6 +70,24 @@
         <p>Customers asked for these and the shop didn't have them. The most asked is first.</p>
         <div class="week"><button id="askedOlder" class="btn ghost" aria-label="Week before">←</button><b id="askedWeek"></b><button id="askedNewer" class="btn ghost" aria-label="Week after">→</button></div>
         <ul id="asked" class="rows"></ul>
+      </div>
+    </details>
+
+    <h2>Money</h2>
+    <details class="card" name="adm" id="secDays" data-load="days">
+      <summary><i aria-hidden="true">🌙</i><span>Each day's account<small>Sales, and was the drawer right?</small></span></summary>
+      <div class="in">
+        <p>Your mom closes the day in the shop app: <b>கணக்கு · Today's cash</b>. These are the last 45 days.</p>
+        <ul id="days" class="rows"></ul>
+      </div>
+    </details>
+    <details class="card" name="adm" id="secPartners" data-load="partners">
+      <summary><i aria-hidden="true">🤝</i><span>Plumbers and electricians<small>Who sent customers, and what you owe them</small></span></summary>
+      <div class="in">
+        <div class="week"><button id="partOlder" class="btn ghost" aria-label="Month before">←</button><b id="partMonth"></b><button id="partNewer" class="btn ghost" aria-label="Month after">→</button></div>
+        <ul id="partners" class="rows"></ul>
+        <form id="rateForm" class="rate"><label for="rate">Commission you give, in %</label><input id="rate" type="number" inputmode="decimal" min="0" max="50" step="0.5" placeholder="0"><button class="btn" type="submit">Save</button></form>
+        <p id="partMsg" class="status" role="status"></p>
       </div>
     </details>
 
@@ -99,12 +117,13 @@
       </div>
     </details>
     <details class="card" name="adm" id="secShop">
-      <summary><i aria-hidden="true">🏪</i><span>Shop details<small>Shop name and GPay / UPI</small></span></summary>
+      <summary><i aria-hidden="true">🏪</i><span>Shop details<small>Shop name, GPay / UPI, wholesaler</small></span></summary>
       <div class="in">
         <form id="settings" class="form">
           <label>Shop name<input id="setShop"></label>
           <label>UPI ID<small>Makes the QR code that customers scan</small><input id="setUpi" placeholder="98xxxxxx@okaxis" autocapitalize="off"></label>
           <label>Name customers see when they pay<input id="setUpiName"></label>
+          <label>Wholesaler's WhatsApp number<small>The buying list goes here. Empty: WhatsApp asks each time</small><input id="setBuyPhone" type="tel" inputmode="tel" placeholder="98xxxxxxxx"></label>
           <label>Emails that may use the app<small>Put a comma between two emails</small><input id="setEmails" autocapitalize="off"></label>
           <button class="btn" type="submit">Save</button>
         </form>

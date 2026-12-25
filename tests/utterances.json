@@ -564,11 +564,215 @@
       "customer": "c3",
       "amount": 500
     },
-    { "say": "எல்போ தீர்ந்துடுச்சு", "intent": "outOfStock" },
-    { "say": "elbow is finished", "intent": "outOfStock" },
-    { "say": "20 எல்போ வந்துச்சு", "intent": "arrival" },
-    { "say": "close bill", "ctx": { "inBill": true }, "intent": "closeBill" },
-    { "say": "எல்போ இல்ல", "intent": "outOfStock" },
-    { "say": "எல்போ இல்லையா", "intent": "find" }
+    {
+      "say": "எல்போ தீர்ந்துடுச்சு",
+      "intent": "outOfStock"
+    },
+    {
+      "say": "elbow is finished",
+      "intent": "outOfStock"
+    },
+    {
+      "say": "20 எல்போ வந்துச்சு",
+      "intent": "arrival"
+    },
+    {
+      "say": "close bill",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "closeBill"
+    },
+    {
+      "say": "எல்போ இல்ல",
+      "intent": "outOfStock"
+    },
+    {
+      "say": "எல்போ இல்லையா",
+      "intent": "find"
+    },
+    {
+      "say": "இன்னைக்கு கணக்கு",
+      "intent": "dayClose"
+    },
+    {
+      "say": "இன்னிக்கு கணக்கு சொல்லு",
+      "intent": "dayClose"
+    },
+    {
+      "say": "கணக்கு முடி",
+      "intent": "dayClose"
+    },
+    {
+      "say": "கடை மூடுறேன்",
+      "intent": "dayClose"
+    },
+    {
+      "say": "today's account",
+      "intent": "dayClose"
+    },
+    {
+      "say": "close the day",
+      "intent": "dayClose"
+    },
+    {
+      "say": "today total",
+      "intent": "dayClose"
+    },
+    {
+      "say": "innaikku kanakku",
+      "intent": "dayClose"
+    },
+    {
+      "say": "இன்னைக்கு கணக்கு",
+      "ctx": {
+        "inBill": true
+      },
+      "intent": "dayClose"
+    },
+    {
+      "say": "அரை இன்ச் எல்போ எவ்வளவு",
+      "intent": "find"
+    },
+    {
+      "say": "செல்வம் அனுப்பினார்",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ]
+      },
+      "intent": "sentBy",
+      "customer": "p1"
+    },
+    {
+      "say": "பிளம்பர் செல்வம் அனுப்பினாரு",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ]
+      },
+      "intent": "sentBy",
+      "customer": "p1"
+    },
+    {
+      "say": "sent by Selvam",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ],
+        "awaiting": "payMode"
+      },
+      "intent": "sentBy",
+      "customer": "p1"
+    },
+    {
+      "say": "எலக்ட்ரீசியன் பாபு அனுப்பினார்",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ]
+      },
+      "intent": "sentBy",
+      "name": "பாபு"
+    },
+    {
+      "say": "பாபு",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ],
+        "awaiting": "partner"
+      },
+      "intent": "name",
+      "name": "பாபு"
+    },
+    {
+      "say": "plumber selvam",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ],
+        "awaiting": "partner"
+      },
+      "intent": "name",
+      "customer": "p1"
+    },
+    {
+      "say": "தப்பு",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ],
+        "awaiting": "partner"
+      },
+      "intent": "undo"
+    },
+    {
+      "say": "பணம்",
+      "ctx": {
+        "inBill": true,
+        "partners": [
+          {
+            "id": "p1",
+            "name": "Selvam",
+            "nameTa": "செல்வம்",
+            "aliases": [],
+            "partner": true
+          }
+        ],
+        "awaiting": "payMode"
+      },
+      "intent": "payMode",
+      "payMode": "cash"
+    }
   ]
 }
