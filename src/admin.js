@@ -1,5 +1,5 @@
 import "./admin.css";
-import { arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
+import { arrayRemove, collection, deleteDoc, doc, documentId, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { auth, db, hasFirebase, onUser, signIn, signOut, getShop, catchErrors } from "./db.js";
 import { sheetToProducts } from "./sheet.js";
 import { toDoc, docsToCSV, importPlan, confirmPrice, keepConfirmed, keepPictures, addPictures, pricesToConfirm } from "./productDocs.js";
@@ -186,37 +186,28 @@ $("settings").onsubmit = async e => {
   } catch (err) { $("setMsg").textContent = "Failed: " + (err.code || err.message); }
 };
 
-// ---- Phones: approve a shop phone once (no login screen on the phones)
+// ---- Phones allowed before the login came back: they go on working until they are removed here
 let stopPhones = null;
 function watchPhones() {
   if (stopPhones) return;
-  let asked = [], ok = [];
+  let names = new Map(), ok = [];
   const draw = () => {
-    const ids = [...new Set([...asked.map(p => p.id), ...ok])];
-    count("phoneCount", ids.filter(id => !ok.includes(id)).length || ok.length, ids.some(id => !ok.includes(id)));
-    $("phones").innerHTML = ids.length ? ids.map(id => {
-      const p = asked.find(x => x.id === id) || {}, on = ok.includes(id);
-      const when = p.at && p.at.toDate ? p.at.toDate().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
-      return `<li><span><b class="code">${esc(phoneCode(id))}</b><small>${esc(p.name || "Phone")}${when ? " · " + esc(when) : ""}${on ? " · allowed ✓" : ""}</small></span>` +
-        (on ? `<button class="btn ghost" data-rm="${esc(id)}">Remove</button>`
-            : `<button class="btn" data-ok="${esc(id)}">Allow</button><button class="btn ghost" data-rm="${esc(id)}">Not mine</button>`) + `</li>`;
-    }).join("") : none("No phones yet. Open the shop app on a phone and it shows up here.");
+    $("secPhones").hidden = !ok.length;
+    count("phoneCount", ok.length);
+    $("phones").innerHTML = ok.map(id => `<li><span><b class="code">${esc(phoneCode(id))}</b><small>${esc(names.get(id) || "Phone")}</small></span>` +
+      `<button class="btn ghost" data-rm="${esc(id)}">Remove</button></li>`).join("");
   };
-  const u1 = onSnapshot(collection(db, "phones"), snap => { asked = snap.docs.map(d => ({ id: d.id, ...d.data() })); draw(); },
-    e => { $("phones").innerHTML = `<li class="bad">Can't read phones: ${esc(e.code)}. Publish the new firestore.rules.</li>`; });
-  const u2 = onSnapshot(doc(db, "settings", "shop"), snap => { ok = (snap.data() || {}).phones || []; draw(); });
+  const u1 = onSnapshot(collection(db, "phones"), snap => { names = new Map(snap.docs.map(d => [d.id, d.data().name])); draw(); }, () => {});
+  const u2 = onSnapshot(doc(db, "settings", "shop"), snap => { ok = (snap.data() || {}).phones || []; draw(); }, () => {});
   stopPhones = () => { u1(); u2(); };
 }
 $("phones").onclick = async e => {
-  const okId = e.target.dataset.ok, rmId = e.target.dataset.rm;
-  if (!okId && !rmId) return;
+  const rmId = e.target.dataset.rm;
+  if (!rmId) return;
   e.target.disabled = true;
   try {
-    if (okId) await updateDoc(doc(db, "settings", "shop"), { phones: arrayUnion(okId) });
-    else {
-      await updateDoc(doc(db, "settings", "shop"), { phones: arrayRemove(rmId) });
-      await deleteDoc(doc(db, "phones", rmId)).catch(() => {});
-    }
+    await updateDoc(doc(db, "settings", "shop"), { phones: arrayRemove(rmId) });
+    await deleteDoc(doc(db, "phones", rmId)).catch(() => {});
   } catch (err) { e.target.disabled = false; $("phoneMsg").textContent = "That didn't work, please try again. " + (err.code || err.message); }
 };
 

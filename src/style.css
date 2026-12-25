@@ -121,10 +121,13 @@ h2{font-size:20px;font-weight:800;margin:4px 0 -4px}
 .signin[hidden],.signin [hidden]{display:none}
 .signed-out .wrap>:not(header,.signin),.signed-out .dock,.signed-out .tools,.signed-out #homeBtn{display:none}
 .signin-t{margin:0;font-size:26px;font-weight:800}
+.signin-t small{display:block;font-size:17px;font-weight:400;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:6px;font-size:18px;font-weight:700}
+.field input{font:inherit;font-size:20px;font-weight:600;width:100%;min-height:60px;padding:8px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--surface);color:var(--ink)}
+.signin-btn{font:inherit;font-size:24px;font-weight:800;min-height:64px;border:0;border-radius:14px;background:var(--ok);color:#fff;cursor:pointer}
+.signin-btn:disabled{opacity:.6}
 .signin-msg{margin:0;font-size:20px;font-weight:600}
-.signin-code{margin:0;padding:12px;border-radius:14px;background:var(--soft);text-align:center}
-.signin-code small{display:block;font-size:16px}
-.signin-code b{font-size:38px;letter-spacing:.12em}
+.signin-msg:empty{display:none}
 
 @media (prefers-reduced-motion:no-preference){
   .listening .mic{animation:pulse 1.1s ease-in-out infinite}

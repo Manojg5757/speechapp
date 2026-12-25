@@ -35,11 +35,15 @@
     <button class="tool" id="speakToggle" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/><path class="off" d="m17 9 5 6m0-6-5 6"/></svg></button></span>
   </header>
 
-  <section class="signin" id="signin" hidden>
-    <p class="signin-t">வணக்கம்! · Welcome!</p>
+  <form class="signin" id="signin" hidden autocomplete="on">
+    <p class="signin-t">வணக்கம்! ஒரு தடவை மட்டும் உள்ள வாங்க.<small>Sign in once. This phone remembers it.</small></p>
+    <label class="field"><span>ஈமெயில் · Email</span>
+      <input id="siEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+    <label class="field"><span>பாஸ்வேர்ட் · Password</span>
+      <input id="siPass" type="password" autocomplete="current-password" required></label>
+    <button class="signin-btn" id="signinBtn" type="submit">உள்ள போ · Sign in</button>
     <p class="signin-msg" id="signinMsg" role="status"></p>
-    <p class="signin-code" id="phoneCodeRow" hidden><small>இந்த ஃபோனின் எண் · Code of this phone</small><b id="phoneCode"></b></p>
-  </section>
+  </form>
 
   <nav class="chips" id="chips" aria-label="Kinds of items">
     <button class="chip" data-cat="all" aria-pressed="true"><i><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" aria-hidden="true"><path d="M10 10h18v18H10zM36 10h18v18H36zM10 36h18v18H10zM36 36h18v18H36z"/></svg></i>எல்லாம்<small>All</small></button>

@@ -1,8 +1,7 @@
 import "./style.css";
 import { CATS } from "./products.js";
 import { ITEMS, findItem, keyOf, search, topScore, setLearnedWords, setProducts } from "./search.js";
-import { hasFirebase, onUser, signInQuietly, askToJoin, signOut, watchProducts, catchErrors, log } from "./db.js";
-import { phoneCode, deviceName } from "./phone.js";
+import { hasFirebase, onUser, signIn, signOut, watchProducts, catchErrors, log } from "./db.js";
 import { fromDoc } from "./productDocs.js";
 import { goesWith, noteOf } from "./advice.js";
 import { speak, speakNext, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
@@ -307,22 +306,22 @@ if (!hasFirebase) {
   listNote.textContent = "Sample products (no .env). Add the Firebase config to use the shop's list.";
 } else {
   setProducts([]); render(false);
-  // No login screen: the phone signs in quietly with its own id. The first time, the
-  // owner approves this phone in admin.html (one tap); after that it opens straight to
-  // the products, also offline.
-  let stopProducts = null, retry = null;
-  const stopList = () => { if (stopProducts) stopProducts(); stopProducts = null; };
+  // Sign in once with email + password; the phone remembers it, so after that the app
+  // opens straight to the products, also offline. A phone the owner allowed the old way
+  // (settings/shop.phones) goes on working without a login.
+  let stopProducts = null, why = "";
   const MSG = {
-    offline: "முதல் தடவை இன்டர்நெட் வேணும். வந்ததும் தானா திறக்கும். · Needs internet the first time. It opens by itself.",
-    waiting: "கடை ஓனர் இந்த ஃபோனை ஒரு தடவை அனுமதிக்கணும். அப்புறம் தானா திறக்கும். · The owner allows this phone once. Then it opens by itself.",
+    wrong: "ஈமெயில் இல்ல பாஸ்வேர்ட் தப்பு. திரும்ப போடுங்க. · Wrong email or password.",
+    offline: "இன்டர்நெட் இல்ல. முதல் தடவை மட்டும் வேணும். வந்ததும் திரும்ப அழுத்துங்க. · No internet. It's needed the first time; try again when it's back.",
+    wait: "நிறைய தடவை தப்பாச்சு. கொஞ்ச நேரம் கழிச்சு போடுங்க. · Too many tries. Wait a few minutes.",
+    notAllowed: "இந்த ஈமெயிலுக்கு அனுமதி இல்ல. கடை ஓனர்கிட்ட சொல்லுங்க. · This email isn't on the shop's list. Ask the owner.",
   };
-  const showGate = (msg, uid) => {
-    stopList();
+  const showSignIn = () => {
+    if (stopProducts) stopProducts();
+    stopProducts = null;
     document.body.classList.add("signed-out");
     $("signin").hidden = false;
-    $("signinMsg").textContent = msg;
-    $("phoneCode").textContent = uid ? phoneCode(uid) : "";
-    $("phoneCodeRow").hidden = !uid;
+    $("signinMsg").textContent = why; why = "";
     listNote.textContent = "";
   };
   let counterOn = false;
@@ -333,7 +332,6 @@ if (!hasFirebase) {
     if (stopProducts) return;
     listNote.textContent = "பொருட்கள் வருது… · Loading…";
     stopProducts = watchProducts((docs, fromCache) => {
-      clearTimeout(retry);
       setProducts(docs.map(fromDoc).sort((a, b) => a.n.localeCompare(b.n)));
       redraw();
       listNote.textContent = docs.length
@@ -342,20 +340,22 @@ if (!hasFirebase) {
     }, e => {
       stopProducts = null;
       if (e.code !== "permission-denied") return;
-      if (!u.isAnonymous) { signOut(); return; } // an old email account that's no longer on the list
-      // Not approved yet: ask once, then look again every 20 seconds
-      askToJoin(deviceName(navigator.userAgent));
-      showGate(MSG.waiting, u.uid);
-      clearTimeout(retry);
-      retry = setTimeout(() => showProducts(u), 20000);
+      // Not on the shop's list. A phone that was waiting to be allowed just gets the login.
+      if (!u.isAnonymous) why = MSG.notAllowed;
+      signOut();
     });
   };
-  const quiet = async () => {
-    if (await signInQuietly()) showGate(MSG.offline);
+  onUser(u => (u ? showProducts(u) : showSignIn()));
+  $("signin").onsubmit = async e => {
+    e.preventDefault();
+    const btn = $("signinBtn"), again = counterOn; // someone was signed in on this page before
+    btn.disabled = true; $("signinMsg").textContent = "…";
+    const err = await signIn($("siEmail").value, $("siPass").value);
+    btn.disabled = false;
+    if (err) { $("signinMsg").textContent = MSG[err]; return; }
+    $("siPass").value = "";
+    if (again) location.reload(); // the bill, customers and the rest start fresh with this account
   };
-  let currentUserSet = false;
-  addEventListener("online", () => { if (!currentUserSet) quiet(); });
-  onUser(u => { currentUserSet = !!u; u ? showProducts(u) : quiet(); });
 }
 
 // ---- Offline dot: green with internet, grey without. Never a popup.

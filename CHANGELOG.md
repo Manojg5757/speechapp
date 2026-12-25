@@ -1,5 +1,14 @@
 # Changelog
 
+## Email and password instead of phone approval (2026-12-25, branch `electrical-list`)
+
+- The shop app asks for email and password once; the phone remembers it and then opens without internet too. The same address and
+  login work on any phone. No approval in admin.html any more, and no new anonymous sign-ins.
+- Clear Tamil and English messages: wrong password, no internet, too many tries, email not on the shop's list.
+- A phone that was waiting for approval gets the login. One that was already allowed goes on working, so no unsent bill is lost;
+  admin.html shows those under "Phones without a login" and can remove them.
+- `firestore.rules` is unchanged. Accounts are made in the Firebase console, and their emails go in Shop settings (SETUP.md).
+
 ## Photo credits off the shop page (2026-12-25, branch `electrical-list`)
 
 - The "Photo credits" list and its links are gone from the shop page; the photos stay. Authors and licences are in `PHOTO-CREDITS.md`.

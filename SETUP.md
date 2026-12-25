@@ -6,10 +6,10 @@ sign-in and created Firestore (asia-south1). The web config is in `.env`
 
 ## 0. Sign-in accounts (email + password)
 
-1. Firebase console → **Authentication → Sign-in method**: **Email/Password** enabled,
-   and **Anonymous** enabled (the shop phones sign in quietly with it; there is no login screen).
-2. **Authentication → Users → Add user**: one for you (for admin.html).
-   The shop phones don't need an account: you approve each phone once (step 6).
+1. Firebase console → **Authentication → Sign-in method**: **Email/Password** enabled.
+   **Anonymous** is no longer needed; leave it on only while an old phone still opens without a login.
+2. **Authentication → Users → Add user**: one for you (admin.html and the shop app) and one for
+   the shop phone. Give the shop phone its own: your account on her phone would open admin.html there too.
 3. **Authentication → Settings → User actions**: untick **Enable create (sign-up)**,
    so nobody else can make an account from the app's public key.
 
@@ -21,8 +21,8 @@ Firebase console → **Firestore Database → Data → Start collection**
 - Document ID: `shop`
 - Fields:
   - `adminEmail` (string): your email (from step 0)
-  - `allowedEmails` (array of strings): your email (from step 0)
-  - `phones` (array): leave it out; admin.html fills it when you approve a phone
+  - `allowedEmails` (array of strings): every email that may open the shop app, yours too.
+    Later you can add one in admin.html → Shop settings.
   - `shopName` (string): the shop's name
 
 Emails are kept here, not in the code, because the GitHub repo is public.
@@ -62,15 +62,17 @@ Check the preview, then **Import**. Use **Export CSV** any time for a backup.
 
 ## 6. Her phone
 
-1. Open the app in Chrome on her phone (with internet). There's no login: it shows
-   "the owner needs to approve this phone" and a 6-letter phone code.
-2. On your side, open admin.html → **Phones**, check the code matches, tap **Approve**.
-   Her phone opens the products by itself within about 20 seconds.
-3. Chrome menu → **Add to Home screen**.
+1. Open the Render address in Chrome on her phone (with internet) and sign in once with the shop
+   phone's email and password. The phone remembers it.
+2. Chrome menu → **Add to Home screen**.
 
 After that it opens like an app and works without internet (the mic itself still needs
-internet; typing always works). If her phone's Chrome data is cleared or she gets a new
-phone, it shows a new code: approve it, and **Remove** the old one.
+internet; typing always works). The same address and login work on any other phone or computer.
+If her phone's Chrome data is cleared or she gets a new phone, sign in again. If a phone is lost,
+change that account's password in the Firebase console (**Authentication → Users**).
+
+Phones you allowed before the login came back go on working without it. admin.html lists them under
+**Phones without a login**, with **Remove**.
 
 ## Developing
 
