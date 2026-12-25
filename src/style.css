@@ -111,11 +111,6 @@ h2{font-size:20px;font-weight:800;margin:4px 0 -4px}
 .empty small{font-size:16px;margin-top:4px}
 
 .note{font-size:15px;color:var(--muted);margin:0}
-.credits{font-size:14px;color:var(--muted)}
-.credits summary{cursor:pointer;min-height:48px;line-height:48px}
-.credits ul{margin:0;padding-left:18px;display:grid;gap:4px}
-.credits a{color:inherit;overflow-wrap:anywhere}
-.on-item .credits{display:none}
 
 /* Green dot online, grey offline */
 .net-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-left:4px}

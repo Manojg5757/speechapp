@@ -18,7 +18,7 @@ export const SHELVES = 8;
       tube, clamp, shower, hose, switch, socket, bulb, coil, mcb, tubelight, rose,
       board, fuse, screw, plug, nails), or a photo: put the file in
       public/products/ and write e.g. img: "products/elbow.jpg".
-      Photos from the internet must be free to use — credit them in src/credits.js.
+      Photos from the internet must be free to use — credit them in PHOTO-CREDITS.md.
   s, b, p, u   Shelf, box, price (₹) and unit. Used by every variant unless the
       variant sets its own.
   v   Variants (optional). One entry per size / ml / watt / colour / type:

@@ -1,5 +1,9 @@
 # Changelog
 
+## Photo credits off the shop page (2026-12-25, branch `electrical-list`)
+
+- The "Photo credits" list and its links are gone from the shop page; the photos stay. Authors and licences are in `PHOTO-CREDITS.md`.
+
 ## Electrical items from the Pressfit catalogue (2026-12-25, branch `electrical-list`)
 
 - The camera knows 79 more pictures: 26 are of items the shop already has, 53 of new ones. 11 new kinds in `src/types.json`

@@ -7,7 +7,6 @@ import { fromDoc } from "./productDocs.js";
 import { goesWith, noteOf } from "./advice.js";
 import { speak, speakNext, speechText, hasTamilVoice, line, voicesReady } from "./speak.js";
 import { productImage } from "./icons.js";
-import { CREDITS } from "./credits.js";
 import { action, billIds, feedback, initCounter, startCounter, handleVoice, addFromCard, pickVariant, beep, typeHere } from "./counter.js";
 import { initCamera } from "./camera.js";
 import { addPage, startPages, syncPages } from "./pages.js";
@@ -298,10 +297,6 @@ function redraw() {
   shown = { ...shown, it }; $("best").innerHTML = bestCard(shown);
 }
 const learnStart = () => watchLearned(ws => { setLearnedWords(ws); redraw(); });
-
-$("credits").innerHTML = CREDITS.map(c =>
-  `<li><a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.title)}</a> — ${esc(c.artist)}, ` +
-  (c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license)) + `</li>`).join("");
 
 // ---- Products. With Firebase: the live list from Firestore (the phone's saved copy
 // when offline). Without .env (local dev): the sample list in products.js.
